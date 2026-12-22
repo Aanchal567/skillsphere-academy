@@ -29,6 +29,18 @@ app.use(
 );
 if (process.env.NODE_ENV !== 'test') app.use(morgan(process.env.NODE_ENV === 'production' ? 'combined' : 'dev'));
 
+let dbPromise;
+app.use(async (req, res, next) => {
+  try {
+    dbPromise = dbPromise || connectDB();
+    await dbPromise;
+    next();
+  } catch (err) {
+    dbPromise = null;
+    next(err);
+  }
+});
+
 // Razorpay webhook needs the RAW body to verify its signature -> before express.json()
 app.post('/api/payments/webhook', express.raw({ type: '*/*', limit: '1mb' }), webhook);
 
@@ -64,17 +76,6 @@ if (process.env.NODE_ENV === 'production' && fs.existsSync(clientDist)) {
   app.use(express.static(clientDist));
   app.get(/^(?!\/api|\/uploads).*/, (req, res) => res.sendFile(path.join(clientDist, 'index.html')));
 }
-let dbPromise;
-app.use(async (req, res, next) => {
-  try {
-    dbPromise = dbPromise || connectDB();
-    await dbPromise;
-    next();
-  } catch (err) {
-    dbPromise = null;
-    next(err);
-  }
-});
 
 app.use(notFound);
 app.use(errorHandler);
