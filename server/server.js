@@ -21,9 +21,19 @@ const app = express();
 app.set('trust proxy', 1);
 
 app.use(helmet({ crossOriginResourcePolicy: { policy: 'cross-origin' }, contentSecurityPolicy: false }));
+const allowedOrigins = Array.from(
+  new Set([
+    ...(process.env.CLIENT_URL || 'http://localhost:5173')
+      .split(',')
+      .map((s) => s.trim().replace(/\/+$/, ''))
+      .filter(Boolean),
+    'https://client-ten-theta-94z9zq4hh1.vercel.app',
+  ])
+);
+
 app.use(
   cors({
-    origin: (process.env.CLIENT_URL || 'http://localhost:5173').split(',').map((s) => s.trim()),
+    origin: allowedOrigins,
     credentials: true,
   })
 );
