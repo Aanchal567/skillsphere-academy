@@ -1,4 +1,4 @@
-const BASE = import.meta.env.VITE_API_URL || 'https://server-gamma-azure-31.vercel.app'; '';
+const BASE = (import.meta.env.VITE_API_URL || 'https://server-gamma-azure-31.vercel.app').trim().replace(/\/+$/, '');
 const TOKEN_KEY = 'ss_token';
 
 export const getToken = () => {

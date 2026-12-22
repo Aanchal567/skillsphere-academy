@@ -12,21 +12,26 @@ module.exports = async function fulfillPayment(payment, { paymentId, signature }
     await payment.save();
   }
 
-  const result = await Enrollment.updateOne(
-    { user: payment.user, course: payment.course },
-    {
-      $setOnInsert: {
-        user: payment.user,
-        course: payment.course,
-        payment: payment._id,
-        amountPaid: payment.amount / 100,
+  try {
+    const result = await Enrollment.updateOne(
+      { user: payment.user, course: payment.course },
+      {
+        $setOnInsert: {
+          user: payment.user,
+          course: payment.course,
+          payment: payment._id,
+          amountPaid: payment.amount / 100,
+        },
       },
-    },
-    { upsert: true }
-  );
+      { upsert: true }
+    );
 
-  if (result.upsertedCount > 0) {
-    await Course.updateOne({ _id: payment.course }, { $inc: { enrolledCount: 1 } });
+    if (result.upsertedCount > 0) {
+      await Course.updateOne({ _id: payment.course }, { $inc: { enrolledCount: 1 } });
+    }
+  } catch (err) {
+    // Concurrent /verify and /webhook calls can race on the unique { user, course } index
+    if (err.code !== 11000) throw err;
   }
 
   return Enrollment.findOne({ user: payment.user, course: payment.course });

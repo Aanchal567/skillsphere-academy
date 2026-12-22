@@ -16,12 +16,13 @@ const safeEqual = (a, b) => {
 // GET /api/payments/config -> lets the UI know if checkout is available (only the PUBLIC key id)
 exports.getConfig = (req, res) => {
   const enabled = isRazorpayConfigured();
+  const keyId = enabled ? process.env.RAZORPAY_KEY_ID.trim() : null;
   res.json({
     success: true,
     enabled,
-    keyId: enabled ? process.env.RAZORPAY_KEY_ID : null,
+    keyId,
     currency: 'INR',
-    testMode: enabled ? String(process.env.RAZORPAY_KEY_ID).startsWith('rzp_test_') : null,
+    testMode: enabled ? keyId.startsWith('rzp_test_') : null,
   });
 };
 
@@ -76,7 +77,7 @@ exports.createOrder = asyncHandler(async (req, res) => {
   res.status(201).json({
     success: true,
     order: { id: order.id, amount: order.amount, currency: order.currency },
-    keyId: process.env.RAZORPAY_KEY_ID,
+    keyId: process.env.RAZORPAY_KEY_ID.trim(),
     course: { _id: course._id, title: course.title },
     user: { name: req.user.name, email: req.user.email, phone: req.user.phone },
   });
@@ -93,7 +94,7 @@ exports.verifyPayment = asyncHandler(async (req, res) => {
   if (!payment) throw new ApiError(404, 'Payment order not found');
 
   const expected = crypto
-    .createHmac('sha256', process.env.RAZORPAY_KEY_SECRET)
+    .createHmac('sha256', process.env.RAZORPAY_KEY_SECRET.trim())
     .update(`${orderId}|${paymentId}`)
     .digest('hex');
 
@@ -112,16 +113,26 @@ exports.verifyPayment = asyncHandler(async (req, res) => {
 // POST /api/payments/webhook   (raw body; configured in Razorpay Dashboard)
 // Safety net for when the student closes the tab after paying but before /verify runs.
 exports.webhook = asyncHandler(async (req, res) => {
-  const secret = process.env.RAZORPAY_WEBHOOK_SECRET;
+  const secret = process.env.RAZORPAY_WEBHOOK_SECRET?.trim();
   if (!secret) return res.status(503).json({ success: false, message: 'Webhook not configured' });
 
   const signature = req.headers['x-razorpay-signature'];
+  if (!signature || !Buffer.isBuffer(req.body)) {
+    return res.status(400).json({ success: false, message: 'Invalid signature or body' });
+  }
+
   const expected = crypto.createHmac('sha256', secret).update(req.body).digest('hex');
-  if (!signature || !safeEqual(expected, signature)) {
+  if (!safeEqual(expected, signature)) {
     return res.status(400).json({ success: false, message: 'Invalid signature' });
   }
 
-  const event = JSON.parse(req.body.toString('utf8'));
+  let event;
+  try {
+    event = JSON.parse(req.body.toString('utf8'));
+  } catch {
+    return res.status(400).json({ success: false, message: 'Invalid JSON payload' });
+  }
+
   if (event.event === 'payment.captured' || event.event === 'order.paid') {
     const entity = event.payload?.payment?.entity;
     if (entity?.order_id) {

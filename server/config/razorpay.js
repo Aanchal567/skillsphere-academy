@@ -6,15 +6,23 @@ let instance = null;
 // (only the public key id is exposed, which Razorpay Checkout needs).
 const isPlaceholder = (v) => !v || /^(your_|replace|changeme|xxx)/i.test(v);
 
-const isRazorpayConfigured = () =>
-  !isPlaceholder(process.env.RAZORPAY_KEY_ID) && !isPlaceholder(process.env.RAZORPAY_KEY_SECRET);
+const getKeys = () => ({
+  keyId: process.env.RAZORPAY_KEY_ID?.trim(),
+  keySecret: process.env.RAZORPAY_KEY_SECRET?.trim(),
+});
+
+const isRazorpayConfigured = () => {
+  const { keyId, keySecret } = getKeys();
+  return !isPlaceholder(keyId) && !isPlaceholder(keySecret);
+};
 
 const getRazorpay = () => {
   if (!isRazorpayConfigured()) return null;
   if (!instance) {
+    const { keyId, keySecret } = getKeys();
     instance = new Razorpay({
-      key_id: process.env.RAZORPAY_KEY_ID,
-      key_secret: process.env.RAZORPAY_KEY_SECRET,
+      key_id: keyId,
+      key_secret: keySecret,
     });
   }
   return instance;
