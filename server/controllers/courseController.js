@@ -26,7 +26,7 @@ exports.listCourses = asyncHandler(async (req, res) => {
     filter.$or = [{ title: rx }, { shortDescription: rx }, { 'instructor.name': rx }, { category: rx }];
   }
 
-  let query = Course.find(filter).select('-modules -description').sort(SORTS[sort] || SORTS.newest);
+  let query = Course.find(filter).select('-modules -description -liveClasses').sort(SORTS[sort] || SORTS.newest);
   const n = parseInt(limit, 10);
   if (n > 0) query = query.limit(Math.min(n, 50));
 

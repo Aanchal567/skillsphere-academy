@@ -12,7 +12,7 @@ const escapeRegex = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 const COURSE_FIELDS = [
   'title', 'shortDescription', 'description', 'category', 'level', 'price', 'originalPrice',
   'thumbnail', 'duration', 'language', 'instructor', 'learnOutcomes', 'requirements',
-  'modules', 'rating', 'ratingCount', 'isDemoRating', 'isPublished',
+  'modules', 'liveClasses', 'rating', 'ratingCount', 'isDemoRating', 'isPublished',
 ];
 
 const pickCourseFields = (body) => {
@@ -24,6 +24,18 @@ const pickCourseFields = (body) => {
   ['learnOutcomes', 'requirements'].forEach((k) => {
     if (Array.isArray(data[k])) data[k] = data[k].map((s) => String(s).trim()).filter(Boolean);
   });
+  if (Array.isArray(data.liveClasses)) {
+    data.liveClasses = data.liveClasses.map((lc) => ({
+      ...(lc._id ? { _id: lc._id } : {}),
+      title: String(lc.title || '').trim(),
+      description: String(lc.description || '').trim(),
+      startsAt: lc.startsAt,
+      durationMinutes: Number(lc.durationMinutes) || 60,
+      joinUrl: String(lc.joinUrl || '').trim(),
+      recordingUrl: String(lc.recordingUrl || '').trim(),
+      notes: String(lc.notes || '').trim(),
+    }));
+  }
   return data;
 };
 
@@ -92,7 +104,7 @@ exports.getStats = asyncHandler(async (req, res) => {
 
 // GET /api/admin/courses
 exports.listCourses = asyncHandler(async (req, res) => {
-  const courses = await Course.find().select('-modules -description').sort({ createdAt: -1 }).lean();
+  const courses = await Course.find().select('-modules -description -liveClasses').sort({ createdAt: -1 }).lean();
   res.json({ success: true, count: courses.length, courses });
 });
 

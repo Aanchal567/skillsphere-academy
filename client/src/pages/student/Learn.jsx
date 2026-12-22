@@ -1,12 +1,12 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { ArrowLeft, ArrowRight, CheckCircle2, Circle, ChevronLeft, Clock, Menu, PlayCircle, X, Loader2, Trophy } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Calendar, CheckCircle2, Circle, ChevronLeft, Clock, ExternalLink, Menu, PlayCircle, Video, X, Loader2, Trophy } from 'lucide-react';
 import { api } from '../../api/client';
 import useAsync from '../../hooks/useAsync';
 import { useToast } from '../../context/ToastContext';
 import { ProgressBar } from '../../components/ui';
 import { PageLoader, ErrorState } from '../../components/States';
-import { minutesFmt, toEmbedUrl } from '../../utils/format';
+import { formatIstDateTime, minutesFmt, toEmbedUrl } from '../../utils/format';
 
 export default function Learn() {
   const { courseId } = useParams();
@@ -47,6 +47,15 @@ export default function Learn() {
   const percent = lessons.length ? Math.min(100, Math.round((completed.size / lessons.length) * 100)) : 0;
   const embed = lesson && toEmbedUrl(lesson.videoUrl);
   const isDone = lesson && completed.has(lesson._id);
+
+  const now = Date.now();
+  const liveClasses = course.liveClasses || [];
+  const upcomingClasses = liveClasses
+    .filter((lc) => new Date(lc.startsAt).getTime() + (lc.durationMinutes || 60) * 60000 >= now)
+    .sort((a, b) => new Date(a.startsAt) - new Date(b.startsAt));
+  const pastClasses = liveClasses
+    .filter((lc) => new Date(lc.startsAt).getTime() + (lc.durationMinutes || 60) * 60000 < now)
+    .sort((a, b) => new Date(b.startsAt) - new Date(a.startsAt));
 
   const toggle = async () => {
     if (!lesson || saving) return;
@@ -114,6 +123,86 @@ export default function Learn() {
 
       <div className="grid lg:grid-cols-[1fr_340px]">
         <div className="min-w-0 p-4 sm:p-6 lg:p-8">
+          <div className="mx-auto mb-8 max-w-4xl space-y-6">
+            <div className="rounded-2xl border border-navy-100 bg-white p-5 sm:p-6">
+              <div className="flex items-center gap-2">
+                <Video className="h-5 w-5 text-brand-600" />
+                <h2 className="font-display text-lg font-extrabold text-navy-950">Live classes</h2>
+              </div>
+
+              {liveClasses.length === 0 ? (
+                <p className="mt-3 rounded-xl border border-dashed border-navy-200 p-5 text-center text-sm text-navy-400">
+                  No live classes are scheduled for this course yet.
+                </p>
+              ) : (
+                <div className="mt-4 space-y-6">
+                  <div>
+                    <h3 className="text-xs font-extrabold uppercase tracking-wider text-brand-600">Upcoming classes</h3>
+                    {upcomingClasses.length === 0 ? (
+                      <p className="mt-2 text-sm text-navy-400">No upcoming classes scheduled.</p>
+                    ) : (
+                      <div className="mt-2 space-y-3">
+                        {upcomingClasses.map((lc) => (
+                          <div key={lc._id} className="flex flex-col justify-between gap-4 rounded-xl border border-navy-100 bg-navy-50/40 p-4 sm:flex-row sm:items-center">
+                            <div className="min-w-0 space-y-1">
+                              <p className="font-bold text-navy-950">{lc.title}</p>
+                              <p className="flex flex-wrap items-center gap-3 text-xs font-semibold text-navy-500">
+                                <span className="inline-flex items-center gap-1"><Calendar className="h-3.5 w-3.5" />{formatIstDateTime(lc.startsAt)}</span>
+                                <span className="inline-flex items-center gap-1"><Clock className="h-3.5 w-3.5" />{minutesFmt(lc.durationMinutes)}</span>
+                              </p>
+                              {lc.description && <p className="text-sm text-navy-600">{lc.description}</p>}
+                              {lc.notes && <p className="whitespace-pre-line text-xs text-navy-500">{lc.notes}</p>}
+                            </div>
+                            <div className="flex shrink-0 flex-wrap gap-2">
+                              <a href={lc.joinUrl} target="_blank" rel="noopener noreferrer" className="btn-primary !py-2 !px-4 text-sm">
+                                Join class <ExternalLink className="h-4 w-4" />
+                              </a>
+                              {lc.recordingUrl && (
+                                <a href={lc.recordingUrl} target="_blank" rel="noopener noreferrer" className="btn-outline !py-2 !px-4 text-sm">
+                                  Watch recording <ExternalLink className="h-4 w-4" />
+                                </a>
+                              )}
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+
+                  {pastClasses.length > 0 && (
+                    <div>
+                      <h3 className="text-xs font-extrabold uppercase tracking-wider text-navy-400">Past classes</h3>
+                      <div className="mt-2 space-y-3">
+                        {pastClasses.map((lc) => (
+                          <div key={lc._id} className="flex flex-col justify-between gap-4 rounded-xl border border-navy-100 bg-white p-4 sm:flex-row sm:items-center">
+                            <div className="min-w-0 space-y-1">
+                              <p className="font-bold text-navy-900">{lc.title}</p>
+                              <p className="flex flex-wrap items-center gap-3 text-xs font-semibold text-navy-400">
+                                <span className="inline-flex items-center gap-1"><Calendar className="h-3.5 w-3.5" />{formatIstDateTime(lc.startsAt)}</span>
+                                <span className="inline-flex items-center gap-1"><Clock className="h-3.5 w-3.5" />{minutesFmt(lc.durationMinutes)}</span>
+                              </p>
+                              {lc.description && <p className="text-sm text-navy-500">{lc.description}</p>}
+                              {lc.notes && <p className="whitespace-pre-line text-xs text-navy-400">{lc.notes}</p>}
+                            </div>
+                            <div className="shrink-0">
+                              {lc.recordingUrl ? (
+                                <a href={lc.recordingUrl} target="_blank" rel="noopener noreferrer" className="btn-outline !py-2 !px-4 text-sm">
+                                  Watch recording <ExternalLink className="h-4 w-4" />
+                                </a>
+                              ) : (
+                                <span className="text-xs font-semibold text-navy-400">No recording yet</span>
+                              )}
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
+          </div>
+
           {!lesson ? (
             <p className="py-20 text-center text-navy-400">This course has no lessons yet.</p>
           ) : (

@@ -13,6 +13,16 @@ const moduleSchema = new mongoose.Schema({
   lessons: { type: [lessonSchema], default: [] },
 });
 
+const liveClassSchema = new mongoose.Schema({
+  title: { type: String, required: true, trim: true, maxlength: 160 },
+  description: { type: String, trim: true, default: '', maxlength: 1000 },
+  startsAt: { type: Date, required: true },
+  durationMinutes: { type: Number, min: 1, max: 600, default: 60 },
+  joinUrl: { type: String, required: true, trim: true },
+  recordingUrl: { type: String, trim: true, default: '' },
+  notes: { type: String, trim: true, default: '' },
+});
+
 const slugify = (text) =>
   text
     .toString()
@@ -42,6 +52,7 @@ const courseSchema = new mongoose.Schema(
     learnOutcomes: { type: [String], default: [] },
     requirements: { type: [String], default: [] },
     modules: { type: [moduleSchema], default: [] },
+    liveClasses: { type: [liveClassSchema], default: [] },
     lessonCount: { type: Number, default: 0 },
     // Sample ratings. Flagged so the UI can label them as demo data until real reviews exist.
     rating: { type: Number, min: 0, max: 5, default: 0 },

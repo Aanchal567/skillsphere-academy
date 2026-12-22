@@ -9,6 +9,16 @@ router.use(protect, authorize('admin'));
 
 const idParam = [param('id').isMongoId().withMessage('Invalid id')];
 
+const isHttpUrl = (v) => {
+  if (typeof v !== 'string') return false;
+  try {
+    const u = new URL(v.trim());
+    return u.protocol === 'http:' || u.protocol === 'https:';
+  } catch {
+    return false;
+  }
+};
+
 const courseRules = (isCreate) => {
   const opt = (chain) => (isCreate ? chain : chain.optional());
   return [
@@ -25,6 +35,12 @@ const courseRules = (isCreate) => {
     body('modules').optional().isArray().withMessage('modules must be a list'),
     body('modules.*.title').optional().trim().notEmpty().withMessage('Every module needs a title'),
     body('modules.*.lessons.*.title').optional().trim().notEmpty().withMessage('Every lesson needs a title'),
+    body('liveClasses').optional().isArray().withMessage('liveClasses must be a list'),
+    body('liveClasses.*.title').trim().notEmpty().withMessage('Every live class needs a title'),
+    body('liveClasses.*.startsAt').isISO8601().withMessage('Every live class needs a valid start date and time'),
+    body('liveClasses.*.durationMinutes').optional().isInt({ min: 1, max: 600 }).withMessage('Duration must be 1-600 minutes'),
+    body('liveClasses.*.joinUrl').trim().custom((v) => isHttpUrl(v)).withMessage('Join URL must be a valid http(s) URL'),
+    body('liveClasses.*.recordingUrl').optional({ values: 'falsy' }).trim().custom((v) => isHttpUrl(v)).withMessage('Recording URL must be a valid http(s) URL'),
     body('rating').optional().isFloat({ min: 0, max: 5 }).withMessage('Rating must be between 0 and 5'),
     body('isPublished').optional().isBoolean().withMessage('isPublished must be true/false'),
   ];
