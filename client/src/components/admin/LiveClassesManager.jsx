@@ -5,6 +5,7 @@ import { useToast } from '../../context/ToastContext';
 import { ConfirmDialog } from '../ui';
 import { Field } from '../ui';
 import { formatIstDateTime, fromIstInputValue, toIstInputValue } from '../../utils/format';
+import { isValidHttpUrl } from '../../utils/validate';
 
 const PLATFORMS = ['Google Meet', 'Zoom', 'Other'];
 const WEEKDAYS = [
@@ -72,6 +73,7 @@ export default function LiveClassesManager({ courseId, initialClasses = [] }) {
   const [weeks, setWeeks] = useState(4);
   const [weekdays, setWeekdays] = useState([1, 3, 5]);
   const [saving, setSaving] = useState(false);
+  const [errors, setErrors] = useState({});
   const [toDelete, setToDelete] = useState(null);
   const [deleting, setDeleting] = useState(false);
 
@@ -88,11 +90,13 @@ export default function LiveClassesManager({ courseId, initialClasses = [] }) {
     setEditingId(null);
     setRepeatWeekly(false);
     setWeeks(4);
+    setErrors({});
   };
 
   const startEdit = (lc) => {
     setEditingId(lc._id);
     setRepeatWeekly(false);
+    setErrors({});
     setForm({
       title: lc.title || '',
       description: lc.description || '',
@@ -106,11 +110,32 @@ export default function LiveClassesManager({ courseId, initialClasses = [] }) {
     document.getElementById('live-classes')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   };
 
+  const validateForm = () => {
+    const next = {};
+    if (!form.title.trim()) next.title = 'Class title is required.';
+    const startsAtIso = fromIstInputValue(form.startsAt);
+    if (!startsAtIso) next.startsAt = 'Please enter a valid date and time in IST.';
+    const dur = Number(form.durationMinutes);
+    if (!Number.isFinite(dur) || dur < 1 || dur > 600) next.durationMinutes = 'Duration must be between 1 and 600 minutes.';
+    if (!form.joinUrl.trim()) next.joinUrl = 'Join URL is required.';
+    else if (!isValidHttpUrl(form.joinUrl)) next.joinUrl = 'Join URL must be a valid http(s) URL.';
+    if (form.recordingUrl.trim() && !isValidHttpUrl(form.recordingUrl)) {
+      next.recordingUrl = 'Recording URL must be a valid http(s) URL.';
+    }
+    if (!editingId && repeatWeekly) {
+      const w = Number(weeks);
+      if (!Number.isFinite(w) || w < 1 || w > 52) next.weeks = 'Weeks must be between 1 and 52.';
+      if (weekdays.length === 0) next.weekdays = 'Select at least one weekday.';
+    }
+    setErrors(next);
+    return { valid: Object.keys(next).length === 0, startsAtIso };
+  };
+
   const handleSubmit = async (e) => {
     e.preventDefault();
-    const startsAtIso = fromIstInputValue(form.startsAt);
-    if (!startsAtIso) {
-      toast.error('Please enter a valid date and time in IST.');
+    const { valid, startsAtIso } = validateForm();
+    if (!valid) {
+      toast.error('Please fix the highlighted live class fields.');
       return;
     }
 
@@ -209,7 +234,7 @@ export default function LiveClassesManager({ courseId, initialClasses = [] }) {
       </div>
 
       {/* Add / Edit live class form */}
-      <form onSubmit={handleSubmit} className="space-y-4 rounded-2xl border border-navy-100 bg-navy-50/40 p-4 sm:p-5">
+      <form onSubmit={handleSubmit} noValidate className="space-y-4 rounded-2xl border border-navy-100 bg-navy-50/40 p-4 sm:p-5">
         <div className="flex items-center justify-between">
           <h3 className="text-sm font-extrabold uppercase tracking-wider text-navy-700">
             {editingId ? 'Edit live class' : 'Add live class'}
@@ -222,12 +247,14 @@ export default function LiveClassesManager({ courseId, initialClasses = [] }) {
         </div>
 
         <div className="grid gap-4 sm:grid-cols-2">
-          <Field label="Class title">
+          <Field label="Class title" error={errors.title}>
             <input
-              required
               value={form.title}
-              onChange={(e) => setForm({ ...form, title: e.target.value })}
-              className="input"
+              onChange={(e) => {
+                setForm({ ...form, title: e.target.value });
+                if (errors.title) setErrors({ ...errors, title: '' });
+              }}
+              className={`input ${errors.title ? '!border-red-400' : ''}`}
               placeholder="e.g. React Hooks & State Deep Dive"
             />
           </Field>
@@ -245,45 +272,52 @@ export default function LiveClassesManager({ courseId, initialClasses = [] }) {
         </div>
 
         <div className="grid gap-4 sm:grid-cols-2">
-          <Field label="Date & time (IST)">
+          <Field label="Date & time (IST)" error={errors.startsAt}>
             <input
               type="datetime-local"
-              required
               value={form.startsAt}
-              onChange={(e) => setForm({ ...form, startsAt: e.target.value })}
-              className="input"
+              onChange={(e) => {
+                setForm({ ...form, startsAt: e.target.value });
+                if (errors.startsAt) setErrors({ ...errors, startsAt: '' });
+              }}
+              className={`input ${errors.startsAt ? '!border-red-400' : ''}`}
             />
           </Field>
-          <Field label="Duration (minutes)">
+          <Field label="Duration (minutes)" error={errors.durationMinutes}>
             <input
               type="number"
-              min="1"
-              max="600"
-              required
               value={form.durationMinutes}
-              onChange={(e) => setForm({ ...form, durationMinutes: e.target.value })}
-              className="input"
+              onChange={(e) => {
+                setForm({ ...form, durationMinutes: e.target.value });
+                if (errors.durationMinutes) setErrors({ ...errors, durationMinutes: '' });
+              }}
+              className={`input ${errors.durationMinutes ? '!border-red-400' : ''}`}
             />
           </Field>
         </div>
 
         <div className="grid gap-4 sm:grid-cols-2">
-          <Field label="Join URL (meeting link)">
+          <Field label="Join URL (meeting link)" error={errors.joinUrl}>
             <input
-              type="url"
-              required
+              type="text"
               value={form.joinUrl}
-              onChange={(e) => setForm({ ...form, joinUrl: e.target.value })}
-              className="input"
+              onChange={(e) => {
+                setForm({ ...form, joinUrl: e.target.value });
+                if (errors.joinUrl) setErrors({ ...errors, joinUrl: '' });
+              }}
+              className={`input ${errors.joinUrl ? '!border-red-400' : ''}`}
               placeholder="https://meet.google.com/..."
             />
           </Field>
-          <Field label="Recording URL (optional, add after class)">
+          <Field label="Recording URL (optional, add after class)" error={errors.recordingUrl}>
             <input
-              type="url"
+              type="text"
               value={form.recordingUrl}
-              onChange={(e) => setForm({ ...form, recordingUrl: e.target.value })}
-              className="input"
+              onChange={(e) => {
+                setForm({ ...form, recordingUrl: e.target.value });
+                if (errors.recordingUrl) setErrors({ ...errors, recordingUrl: '' });
+              }}
+              className={`input ${errors.recordingUrl ? '!border-red-400' : ''}`}
               placeholder="https://..."
             />
           </Field>

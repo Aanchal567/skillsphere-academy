@@ -24,6 +24,7 @@ export default function Profile() {
   const save = async (e) => {
     e.preventDefault();
     setError('');
+    if (form.name.trim().length < 2) return setError('Full name must be at least 2 characters.');
     setSaving(true);
     try {
       const r = await api.updateProfile(form);
@@ -39,6 +40,8 @@ export default function Profile() {
   const changePw = async (e) => {
     e.preventDefault();
     setPwError('');
+    if (!pw.currentPassword) return setPwError('Current password is required.');
+    if (pw.newPassword.length < 8) return setPwError('New password must be at least 8 characters.');
     setPwBusy(true);
     try {
       await api.changePassword(pw);
@@ -55,7 +58,7 @@ export default function Profile() {
     <>
       <PageHeader title="My profile" text="Manage your personal information and password." />
       <div className="grid gap-6 xl:grid-cols-[1.5fr_1fr]">
-        <form onSubmit={save} className="card space-y-5 p-6 sm:p-8">
+        <form onSubmit={save} noValidate className="card space-y-5 p-6 sm:p-8">
           <div className="flex items-center gap-4">
             <span className="grid h-16 w-16 place-items-center rounded-2xl bg-gradient-to-br from-navy-900 to-brand-600 font-display text-xl font-extrabold text-white">{initials(user.name)}</span>
             <div>
@@ -74,7 +77,7 @@ export default function Profile() {
           <button disabled={saving} className="btn-primary">{saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <><Save className="h-4 w-4" /> Save changes</>}</button>
         </form>
 
-        <form onSubmit={changePw} className="card h-fit space-y-5 p-6 sm:p-8">
+        <form onSubmit={changePw} noValidate className="card h-fit space-y-5 p-6 sm:p-8">
           <h2 className="flex items-center gap-2 text-lg font-bold"><KeyRound className="h-5 w-5 text-brand-600" /> Change password</h2>
           <FormError message={pwError} />
           <Field label="Current password"><input type="password" required autoComplete="current-password" value={pw.currentPassword} onChange={(e) => setPw({ ...pw, currentPassword: e.target.value })} className="input" /></Field>

@@ -7,7 +7,8 @@ import { PageHeader } from '../../components/DashboardShell';
 import { PageLoader, ErrorState, FormError } from '../../components/States';
 import { Field } from '../../components/ui';
 import LiveClassesManager from '../../components/admin/LiveClassesManager';
-import { fromIstInputValue, toIstInputValue } from '../../utils/format';
+import { fromIstInputValue } from '../../utils/format';
+import { isValidHttpUrl } from '../../utils/validate';
 
 const blank = {
   title: '', shortDescription: '', description: '', category: 'Web Development', level: 'Beginner',
@@ -50,6 +51,7 @@ export default function CourseForm() {
   const [saving, setSaving] = useState(false);
   const [uploading, setUploading] = useState(false);
   const [error, setError] = useState('');
+  const [fieldErrors, setFieldErrors] = useState({});
 
   useEffect(() => {
     if (!isEdit) return;
@@ -73,8 +75,14 @@ export default function CourseForm() {
     }
   }, [loading, location.hash]);
 
-  const set = (k) => (e) => setForm({ ...form, [k]: e.target.value });
-  const setInstructor = (k) => (e) => setForm({ ...form, instructor: { ...form.instructor, [k]: e.target.value } });
+  const set = (k) => (e) => {
+    setForm({ ...form, [k]: e.target.value });
+    if (fieldErrors[k]) setFieldErrors({ ...fieldErrors, [k]: '' });
+  };
+  const setInstructor = (k) => (e) => {
+    setForm({ ...form, instructor: { ...form.instructor, [k]: e.target.value } });
+    if (fieldErrors[`instructor.${k}`]) setFieldErrors({ ...fieldErrors, [`instructor.${k}`]: '' });
+  };
 
   const upload = async (file) => {
     if (!file) return;
@@ -109,9 +117,39 @@ export default function CourseForm() {
     setLiveClasses(next);
   };
 
+  const validateCourse = () => {
+    const next = {};
+    const title = form.title.trim();
+    if (title.length < 3 || title.length > 140) next.title = 'Title must be 3–140 characters.';
+    const shortDesc = form.shortDescription.trim();
+    if (shortDesc.length < 10 || shortDesc.length > 260) next.shortDescription = 'Short description must be 10–260 characters.';
+    if (!form.description.trim()) next.description = 'Full description is required.';
+    if (!form.category.trim()) next.category = 'Category is required.';
+    const price = Number(form.price);
+    if (form.price === '' || Number.isNaN(price) || price < 0) next.price = 'Price must be 0 or more.';
+    if (form.originalPrice !== '' && form.originalPrice !== null && (Number.isNaN(Number(form.originalPrice)) || Number(form.originalPrice) < 0)) {
+      next.originalPrice = 'Original price must be 0 or more.';
+    }
+    if (form.thumbnail.trim() && !form.thumbnail.trim().startsWith('/uploads/') && !isValidHttpUrl(form.thumbnail)) {
+      next.thumbnail = 'Thumbnail must be a valid http(s) URL.';
+    }
+    if (!form.instructor.name.trim()) next['instructor.name'] = 'Instructor name is required.';
+    const rating = Number(form.rating);
+    if (form.rating !== '' && (Number.isNaN(rating) || rating < 0 || rating > 5)) next.rating = 'Rating must be between 0 and 5.';
+    setFieldErrors(next);
+    return Object.keys(next).length === 0;
+  };
+
   const submit = async (e) => {
     e.preventDefault();
     setError('');
+    if (!validateCourse()) {
+      const msg = 'Please fix the highlighted fields before saving.';
+      setError(msg);
+      toast.error(msg);
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+      return;
+    }
     const payload = {
       ...form,
       price: Number(form.price) || 0,
@@ -165,17 +203,17 @@ export default function CourseForm() {
 
       {isEdit && <LiveClassesManager courseId={id} initialClasses={form.liveClasses} />}
 
-      <form onSubmit={submit} className="space-y-6">
+      <form onSubmit={submit} noValidate className="space-y-6">
         <FormError message={error} />
 
       <section className={section}>
         <h2 className="text-lg font-bold">Basics</h2>
-        <Field label="Title"><input required value={form.title} onChange={set('title')} className="input" placeholder="e.g. Full Stack MERN Development" /></Field>
-        <Field label="Short description" hint="Shown on course cards (max 260 characters)."><textarea required rows={2} maxLength={260} value={form.shortDescription} onChange={set('shortDescription')} className="input resize-none" /></Field>
-        <Field label="Full description"><textarea required rows={6} value={form.description} onChange={set('description')} className="input resize-y" /></Field>
+        <Field label="Title" error={fieldErrors.title}><input value={form.title} onChange={set('title')} className={`input ${fieldErrors.title ? '!border-red-400' : ''}`} placeholder="e.g. Full Stack MERN Development" /></Field>
+        <Field label="Short description" error={fieldErrors.shortDescription} hint="Shown on course cards (max 260 characters)."><textarea rows={2} maxLength={260} value={form.shortDescription} onChange={set('shortDescription')} className={`input resize-none ${fieldErrors.shortDescription ? '!border-red-400' : ''}`} /></Field>
+        <Field label="Full description" error={fieldErrors.description}><textarea rows={6} value={form.description} onChange={set('description')} className={`input resize-y ${fieldErrors.description ? '!border-red-400' : ''}`} /></Field>
         <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
-          <Field label="Category">
-            <input list="cats" required value={form.category} onChange={set('category')} className="input" />
+          <Field label="Category" error={fieldErrors.category}>
+            <input list="cats" value={form.category} onChange={set('category')} className={`input ${fieldErrors.category ? '!border-red-400' : ''}`} />
             <datalist id="cats">{CATEGORIES.map((c) => <option key={c} value={c} />)}</datalist>
           </Field>
           <Field label="Level">
@@ -189,8 +227,8 @@ export default function CourseForm() {
       <section className={section}>
         <h2 className="text-lg font-bold">Pricing (INR)</h2>
         <div className="grid gap-5 sm:grid-cols-2">
-          <Field label="Selling price (₹)" hint="Use 0 for a free course."><input type="number" min="0" required value={form.price} onChange={set('price')} className="input" /></Field>
-          <Field label="Original price (₹)" hint="Optional. Shown struck-through for a discount."><input type="number" min="0" value={form.originalPrice} onChange={set('originalPrice')} className="input" /></Field>
+          <Field label="Selling price (₹)" error={fieldErrors.price} hint="Use 0 for a free course."><input type="number" value={form.price} onChange={set('price')} className={`input ${fieldErrors.price ? '!border-red-400' : ''}`} /></Field>
+          <Field label="Original price (₹)" error={fieldErrors.originalPrice} hint="Optional. Shown struck-through for a discount."><input type="number" value={form.originalPrice} onChange={set('originalPrice')} className={`input ${fieldErrors.originalPrice ? '!border-red-400' : ''}`} /></Field>
         </div>
       </section>
 
@@ -206,7 +244,7 @@ export default function CourseForm() {
               {uploading ? <Loader2 className="h-4 w-4 animate-spin" /> : <UploadCloud className="h-4 w-4" />} Upload image
             </button>
             <p className="text-xs text-navy-400">JPG, PNG or WEBP, up to 3 MB. 16:10 images look best.</p>
-            <Field label="…or paste an image URL"><input value={form.thumbnail} onChange={set('thumbnail')} className="input" placeholder="https://" /></Field>
+            <Field label="…or paste an image URL" error={fieldErrors.thumbnail}><input value={form.thumbnail} onChange={set('thumbnail')} className={`input ${fieldErrors.thumbnail ? '!border-red-400' : ''}`} placeholder="https://" /></Field>
           </div>
         </div>
       </section>
@@ -214,7 +252,7 @@ export default function CourseForm() {
       <section className={section}>
         <h2 className="text-lg font-bold">Instructor</h2>
         <div className="grid gap-5 sm:grid-cols-2">
-          <Field label="Name"><input required value={form.instructor.name} onChange={setInstructor('name')} className="input" /></Field>
+          <Field label="Name" error={fieldErrors['instructor.name']}><input value={form.instructor.name} onChange={setInstructor('name')} className={`input ${fieldErrors['instructor.name'] ? '!border-red-400' : ''}`} /></Field>
           <Field label="Title"><input value={form.instructor.title} onChange={setInstructor('title')} className="input" placeholder="e.g. Senior Engineer" /></Field>
         </div>
         <Field label="Bio"><textarea rows={3} value={form.instructor.bio} onChange={setInstructor('bio')} className="input resize-y" /></Field>
@@ -289,7 +327,7 @@ export default function CourseForm() {
       <section className={section}>
         <h2 className="text-lg font-bold">Ratings and visibility</h2>
         <div className="grid gap-5 sm:grid-cols-3">
-          <Field label="Rating (0-5)"><input type="number" min="0" max="5" step="0.1" value={form.rating} onChange={set('rating')} className="input" /></Field>
+          <Field label="Rating (0-5)" error={fieldErrors.rating}><input type="number" step="0.1" value={form.rating} onChange={set('rating')} className={`input ${fieldErrors.rating ? '!border-red-400' : ''}`} /></Field>
           <Field label="Rating count"><input type="number" min="0" value={form.ratingCount} onChange={set('ratingCount')} className="input" /></Field>
           <label className="flex cursor-pointer items-end gap-2 pb-3 text-sm font-semibold text-navy-600">
             <input type="checkbox" checked={form.isDemoRating} onChange={(e) => setForm({ ...form, isDemoRating: e.target.checked })} className="h-4 w-4 rounded border-navy-300 text-brand-600" />

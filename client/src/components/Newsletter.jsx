@@ -2,20 +2,33 @@ import { useState } from 'react';
 import { Mail, Loader2, Send } from 'lucide-react';
 import { api } from '../api/client';
 import { useToast } from '../context/ToastContext';
+import { isValidEmail } from '../utils/validate';
 
 export default function Newsletter() {
   const [email, setEmail] = useState('');
+  const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const toast = useToast();
 
   const submit = async (e) => {
     e.preventDefault();
+    const trimmed = email.trim();
+    if (!trimmed) {
+      setError('Please enter your email address.');
+      return;
+    }
+    if (!isValidEmail(trimmed)) {
+      setError('Please enter a valid email address.');
+      return;
+    }
+    setError('');
     setBusy(true);
     try {
-      const r = await api.subscribe(email);
+      const r = await api.subscribe(trimmed);
       toast.success(r.message);
       setEmail('');
     } catch (err) {
+      setError(err.message);
       toast.error(err.message);
     } finally {
       setBusy(false);
@@ -34,21 +47,24 @@ export default function Newsletter() {
           </span>
           <h2 className="mt-5 text-3xl font-extrabold text-white sm:text-4xl">Learn something new every week</h2>
           <p className="mt-3 text-navy-300">Get new course launches, career tips and learning roadmaps in your inbox. No spam, unsubscribe anytime.</p>
-          <form onSubmit={submit} className="mx-auto mt-8 flex max-w-md flex-col gap-3 sm:flex-row">
+          <form onSubmit={submit} noValidate className="mx-auto mt-8 flex max-w-md flex-col gap-3 sm:flex-row">
             <label htmlFor="newsletter-email" className="sr-only">Email address</label>
             <input
               id="newsletter-email"
               type="email"
-              required
               value={email}
-              onChange={(e) => setEmail(e.target.value)}
+              onChange={(e) => {
+                setEmail(e.target.value);
+                if (error) setError('');
+              }}
               placeholder="you@example.com"
-              className="input !border-navy-700 !bg-navy-900 !py-3 !text-white placeholder:!text-navy-400 focus:!ring-brand-500/30"
+              className={`input !border-navy-700 !bg-navy-900 !py-3 !text-white placeholder:!text-navy-400 focus:!ring-brand-500/30 ${error ? '!border-red-400' : ''}`}
             />
             <button disabled={busy} className="btn-primary !py-3 whitespace-nowrap">
               {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <><Send className="h-4 w-4" /> Subscribe</>}
             </button>
           </form>
+          {error && <p className="mt-2.5 text-xs font-semibold text-red-400">{error}</p>}
         </div>
       </div>
     </section>

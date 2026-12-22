@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Mail, MapPin, Phone, Send, Loader2 } from "lucide-react";
 import { api } from "../api/client";
+import { isValidEmail } from "../utils/validate";
 import { useToast } from "../context/ToastContext";
 import { FormError } from "../components/States";
 import { Field } from "../components/ui";
@@ -17,6 +18,9 @@ export default function Contact() {
   const submit = async (e) => {
     e.preventDefault();
     setError("");
+    if (form.name.trim().length < 2) return setError("Please enter your name (at least 2 characters).");
+    if (!isValidEmail(form.email)) return setError("Please enter a valid email address.");
+    if (form.message.trim().length < 10) return setError("Message must be at least 10 characters.");
     setBusy(true);
     try {
       const r = await api.contact(form);
@@ -70,7 +74,7 @@ export default function Contact() {
           </p>
         </div>
 
-        <form onSubmit={submit} className="card space-y-5 p-6 sm:p-8">
+        <form onSubmit={submit} noValidate className="card space-y-5 p-6 sm:p-8">
           <FormError message={error} />
           <div className="grid gap-5 sm:grid-cols-2">
             <Field label="Your name">

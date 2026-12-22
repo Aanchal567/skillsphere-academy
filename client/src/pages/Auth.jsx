@@ -6,6 +6,7 @@ import { FormError } from '../components/States';
 import { Field } from '../components/ui';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
+import { isValidEmail } from '../utils/validate';
 
 const perks = ['Learn from industry experts', 'Track your progress on every course', 'Lifetime access to purchased courses'];
 
@@ -64,6 +65,8 @@ export function Login() {
   const submit = async (e) => {
     e.preventDefault();
     setError('');
+    if (!isValidEmail(form.email)) return setError('Please enter a valid email address.');
+    if (!form.password) return setError('Password is required.');
     setBusy(true);
     try {
       const u = await login(form);
@@ -83,7 +86,7 @@ export function Login() {
       subtitle="Log in to continue learning."
       footer={<>New to SkillSphere? <Link to="/register" className="font-bold text-brand-700 hover:underline">Create an account</Link></>}
     >
-      <form onSubmit={submit} className="space-y-5" noValidate={false}>
+      <form onSubmit={submit} noValidate className="space-y-5">
         <FormError message={error} />
         <Field label="Email">
           <input type="email" required autoComplete="email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} placeholder="you@example.com" className="input" />
@@ -113,6 +116,9 @@ export function Register() {
   const submit = async (e) => {
     e.preventDefault();
     setError('');
+    if (form.name.trim().length < 2) return setError('Full name must be at least 2 characters.');
+    if (!isValidEmail(form.email)) return setError('Please enter a valid email address.');
+    if (form.password.length < 8) return setError('Password must be at least 8 characters.');
     if (form.password !== form.confirm) return setError('Passwords do not match');
     setBusy(true);
     try {
@@ -132,7 +138,7 @@ export function Register() {
       subtitle="Start learning in under a minute."
       footer={<>Already have an account? <Link to="/login" className="font-bold text-brand-700 hover:underline">Log in</Link></>}
     >
-      <form onSubmit={submit} className="space-y-5">
+      <form onSubmit={submit} noValidate className="space-y-5">
         <FormError message={error} />
         <Field label="Full name">
           <input required minLength={2} autoComplete="name" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} placeholder="Your name" className="input" />
