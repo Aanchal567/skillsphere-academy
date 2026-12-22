@@ -1,18 +1,5 @@
 const mongoose = require('mongoose');
 
-const lessonSchema = new mongoose.Schema({
-  title: { type: String, required: true, trim: true, maxlength: 160 },
-  duration: { type: Number, min: 0, default: 10 }, // minutes
-  videoUrl: { type: String, trim: true, default: '' }, // YouTube / Vimeo / direct mp4
-  content: { type: String, trim: true, default: '' }, // lesson notes
-  isPreview: { type: Boolean, default: false }, // visible without enrolling
-});
-
-const moduleSchema = new mongoose.Schema({
-  title: { type: String, required: true, trim: true, maxlength: 160 },
-  lessons: { type: [lessonSchema], default: [] },
-});
-
 const liveClassSchema = new mongoose.Schema({
   title: { type: String, required: true, trim: true, maxlength: 160 },
   description: { type: String, trim: true, default: '', maxlength: 1000 },
@@ -51,9 +38,7 @@ const courseSchema = new mongoose.Schema(
     },
     learnOutcomes: { type: [String], default: [] },
     requirements: { type: [String], default: [] },
-    modules: { type: [moduleSchema], default: [] },
     liveClasses: { type: [liveClassSchema], default: [] },
-    lessonCount: { type: Number, default: 0 },
     // Sample ratings. Flagged so the UI can label them as demo data until real reviews exist.
     rating: { type: Number, min: 0, max: 5, default: 0 },
     ratingCount: { type: Number, min: 0, default: 0 },
@@ -77,11 +62,6 @@ courseSchema.pre('validate', async function setSlug(next) {
     }
     this.slug = candidate;
   }
-  next();
-});
-
-courseSchema.pre('save', function countLessons(next) {
-  this.lessonCount = this.modules.reduce((sum, m) => sum + m.lessons.length, 0);
   next();
 });
 

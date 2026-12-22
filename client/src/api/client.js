@@ -88,8 +88,6 @@ export const api = {
   changePassword: (b) => request('/students/password', { method: 'PUT', body: b }),
   myEnrollments: () => request('/enrollments/mine'),
   courseContent: (courseId) => request(`/enrollments/${courseId}/content`),
-  setLesson: (courseId, lessonId, completed) =>
-    request(`/enrollments/${courseId}/lessons/${lessonId}`, { method: 'POST', body: { completed } }),
 
   // payments
   paymentConfig: () => request('/payments/config'),

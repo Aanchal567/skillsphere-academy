@@ -1,8 +1,7 @@
-import { useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import {
-  Check, ChevronDown, Clock, BarChart2, Layers, PlayCircle, Lock, ListChecks, Loader2,
-  Infinity as InfinityIcon, ShieldCheck, Globe, FileText, ArrowLeft, Eye,
+  Check, Clock, BarChart2, ListChecks, Loader2,
+  ShieldCheck, Globe, ArrowLeft, Video, Calendar,
 } from 'lucide-react';
 import { api } from '../api/client';
 import useAsync from '../hooks/useAsync';
@@ -10,42 +9,7 @@ import useEnroll from '../hooks/useEnroll';
 import CourseThumb from '../components/CourseThumb';
 import Rating from '../components/Rating';
 import { PageLoader, ErrorState } from '../components/States';
-import { inr, discountPct, minutesFmt, initials } from '../utils/format';
-
-function Module({ module, index, defaultOpen }) {
-  const [open, setOpen] = useState(defaultOpen);
-  const total = module.lessons.reduce((s, l) => s + (l.duration || 0), 0);
-  return (
-    <div className="overflow-hidden rounded-2xl border border-navy-100 bg-white">
-      <button
-        onClick={() => setOpen((o) => !o)}
-        aria-expanded={open}
-        className="flex w-full items-center justify-between gap-4 px-5 py-4 text-left transition hover:bg-navy-50/60"
-      >
-        <div className="flex items-center gap-4">
-          <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-brand-50 font-display text-sm font-extrabold text-brand-700">{index + 1}</span>
-          <div>
-            <p className="font-bold text-navy-900">{module.title}</p>
-            <p className="text-xs font-semibold text-navy-400">{module.lessons.length} lessons · {minutesFmt(total)}</p>
-          </div>
-        </div>
-        <ChevronDown className={`h-5 w-5 shrink-0 text-navy-400 transition ${open ? 'rotate-180' : ''}`} />
-      </button>
-      {open && (
-        <ul className="divide-y divide-navy-50 border-t border-navy-100">
-          {module.lessons.map((l) => (
-            <li key={l._id} className="flex items-center gap-3 px-5 py-3 text-sm">
-              {l.isPreview ? <PlayCircle className="h-4 w-4 shrink-0 text-brand-600" /> : <Lock className="h-4 w-4 shrink-0 text-navy-300" />}
-              <span className="flex-1 font-medium text-navy-700">{l.title}</span>
-              {l.isPreview && <span className="chip !bg-brand-50 !text-brand-700"><Eye className="mr-1 h-3 w-3" />Preview</span>}
-              <span className="text-xs font-semibold text-navy-400">{minutesFmt(l.duration)}</span>
-            </li>
-          ))}
-        </ul>
-      )}
-    </div>
-  );
-}
+import { inr, discountPct, minutesFmt, initials, formatIstDateTime, formatNextClassIst, getNextClass } from '../utils/format';
 
 export default function CourseDetails() {
   const { slug } = useParams();
@@ -64,11 +28,13 @@ export default function CourseDetails() {
   const { course, enrolled } = data;
   const off = discountPct(course.price, course.originalPrice);
   const busy = busyId === course._id;
+  const liveClasses = [...(course.liveClasses || [])].sort((a, b) => new Date(a.startsAt) - new Date(b.startsAt));
+  const nextClass = getNextClass(liveClasses);
 
   const EnrollBlock = (
     enrolled ? (
       <Link to={`/dashboard/learn/${course._id}`} className="btn-dark w-full !py-3.5 !text-base">
-        <PlayCircle className="h-5 w-5" /> Go to course
+        <Video className="h-5 w-5" /> Go to live classes
       </Link>
     ) : (
       <button onClick={() => enroll(course, { onEnrolled: reload })} disabled={busy} className="btn-primary w-full !py-3.5 !text-base">
@@ -96,9 +62,12 @@ export default function CourseDetails() {
             <p className="mt-4 max-w-2xl text-lg text-navy-200">{course.shortDescription}</p>
             <div className="mt-6 flex flex-wrap items-center gap-x-6 gap-y-3 text-sm text-navy-200">
               <div className="[&_span]:!text-white [&_.text-navy-400]:!text-navy-300"><Rating value={course.rating} count={course.ratingCount} isDemo={course.isDemoRating} /></div>
-              <span className="inline-flex items-center gap-1.5"><Clock className="h-4 w-4 text-brand-300" />{course.duration}</span>
+              {course.duration && <span className="inline-flex items-center gap-1.5"><Clock className="h-4 w-4 text-brand-300" />{course.duration}</span>}
               <span className="inline-flex items-center gap-1.5"><BarChart2 className="h-4 w-4 text-brand-300" />{course.level}</span>
-              <span className="inline-flex items-center gap-1.5"><Layers className="h-4 w-4 text-brand-300" />{course.lessonCount} lessons</span>
+              <span className="inline-flex items-center gap-1.5">
+                <Video className="h-4 w-4 text-brand-300" />
+                {liveClasses.length > 0 ? `${liveClasses.length} scheduled live ${liveClasses.length === 1 ? 'class' : 'classes'}` : 'Live online classes (IST)'}
+              </span>
             </div>
             <p className="mt-5 text-sm text-navy-300">Created by <span className="font-bold text-white">{course.instructor.name}</span></p>
           </div>
@@ -120,10 +89,15 @@ export default function CourseDetails() {
                 <div className="mt-5">{EnrollBlock}</div>
                 <p className="mt-3 flex items-center justify-center gap-1.5 text-xs font-semibold text-navy-400"><ShieldCheck className="h-4 w-4" /> Secure payment via Razorpay</p>
                 <ul className="mt-5 space-y-3 border-t border-navy-100 pt-5 text-sm font-semibold text-navy-600">
-                  <li className="flex items-center gap-3"><Clock className="h-4 w-4 text-brand-600" />{course.duration} of content</li>
-                  <li className="flex items-center gap-3"><FileText className="h-4 w-4 text-brand-600" />{course.lessonCount} lessons in {course.modules.length} modules</li>
-                  <li className="flex items-center gap-3"><InfinityIcon className="h-4 w-4 text-brand-600" />Lifetime access</li>
-                  <li className="flex items-center gap-3"><Globe className="h-4 w-4 text-brand-600" />{course.language}</li>
+                  {course.duration && <li className="flex items-center gap-3"><Clock className="h-4 w-4 text-brand-600" />{course.duration} live programme</li>}
+                  <li className="flex items-center gap-3">
+                    <Video className="h-4 w-4 text-brand-600" />
+                    {liveClasses.length > 0 ? `${liveClasses.length} scheduled live ${liveClasses.length === 1 ? 'class' : 'classes'}` : 'Live Google Meet / Zoom classes'}
+                  </li>
+                  {nextClass && (
+                    <li className="flex items-center gap-3"><Calendar className="h-4 w-4 shrink-0 text-brand-600" />Next: {formatNextClassIst(nextClass.startsAt)}</li>
+                  )}
+                  <li className="flex items-center gap-3"><Globe className="h-4 w-4 text-brand-600" />{course.language} · IST batch</li>
                 </ul>
               </div>
             </div>
@@ -155,12 +129,30 @@ export default function CourseDetails() {
 
           <section>
             <div className="flex flex-wrap items-end justify-between gap-2">
-              <h2 className="text-2xl font-extrabold">Course curriculum</h2>
-              <p className="text-sm font-semibold text-navy-400">{course.modules.length} modules · {course.lessonCount} lessons · {course.duration}</p>
+              <h2 className="text-2xl font-extrabold">Live class schedule</h2>
+              <p className="text-sm font-semibold text-navy-400">
+                {liveClasses.length > 0 ? `${liveClasses.length} scheduled ${liveClasses.length === 1 ? 'class' : 'classes'} · ${course.duration}` : course.duration}
+              </p>
             </div>
             <div className="mt-5 space-y-3">
-              {course.modules.length === 0 && <p className="text-sm text-navy-400">Curriculum coming soon.</p>}
-              {course.modules.map((m, i) => <Module key={m._id} module={m} index={i} defaultOpen={i === 0} />)}
+              {liveClasses.length === 0 ? (
+                <p className="rounded-xl border border-dashed border-navy-200 p-5 text-sm text-navy-400">
+                  Live class schedule (IST) will be shared with enrolled students.
+                </p>
+              ) : (
+                liveClasses.map((lc, i) => (
+                  <div key={lc._id || i} className="flex flex-col justify-between gap-2 rounded-2xl border border-navy-100 bg-white p-4 sm:flex-row sm:items-center">
+                    <div>
+                      <p className="font-bold text-navy-900">{i + 1}. {lc.title}</p>
+                      {lc.description && <p className="mt-0.5 text-sm text-navy-500">{lc.description}</p>}
+                    </div>
+                    <div className="flex shrink-0 items-center gap-3 text-xs font-semibold text-navy-500">
+                      <span className="inline-flex items-center gap-1"><Calendar className="h-3.5 w-3.5 text-brand-600" />{formatIstDateTime(lc.startsAt)}</span>
+                      <span className="inline-flex items-center gap-1"><Clock className="h-3.5 w-3.5 text-brand-600" />{minutesFmt(lc.durationMinutes)}</span>
+                    </div>
+                  </div>
+                ))
+              )}
             </div>
           </section>
 

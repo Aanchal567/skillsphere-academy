@@ -12,7 +12,7 @@ const escapeRegex = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 const COURSE_FIELDS = [
   'title', 'shortDescription', 'description', 'category', 'level', 'price', 'originalPrice',
   'thumbnail', 'duration', 'language', 'instructor', 'learnOutcomes', 'requirements',
-  'modules', 'liveClasses', 'rating', 'ratingCount', 'isDemoRating', 'isPublished',
+  'liveClasses', 'rating', 'ratingCount', 'isDemoRating', 'isPublished',
 ];
 
 const pickCourseFields = (body) => {
@@ -104,11 +104,11 @@ exports.getStats = asyncHandler(async (req, res) => {
 
 // GET /api/admin/courses
 exports.listCourses = asyncHandler(async (req, res) => {
-  const courses = await Course.find().select('-modules -description -liveClasses').sort({ createdAt: -1 }).lean();
+  const courses = await Course.find().select('-description').sort({ createdAt: -1 }).lean();
   res.json({ success: true, count: courses.length, courses });
 });
 
-// GET /api/admin/courses/:id  (full document incl. lesson content, for the edit form)
+// GET /api/admin/courses/:id  (full document incl. live classes, for the edit form)
 exports.getCourse = asyncHandler(async (req, res) => {
   const course = await Course.findById(req.params.id);
   if (!course) throw new ApiError(404, 'Course not found');
@@ -126,7 +126,7 @@ exports.updateCourse = asyncHandler(async (req, res) => {
   const course = await Course.findById(req.params.id);
   if (!course) throw new ApiError(404, 'Course not found');
   course.set(pickCourseFields(req.body));
-  await course.save(); // save() so slug + lessonCount hooks run
+  await course.save(); // save() so slug hook runs
   res.json({ success: true, message: 'Course updated', course });
 });
 
@@ -203,7 +203,7 @@ exports.listEnrollments = asyncHandler(async (req, res) => {
     .sort({ createdAt: -1 })
     .limit(500)
     .populate('user', 'name email')
-    .populate('course', 'title lessonCount price')
+    .populate('course', 'title price')
     .lean();
   res.json({
     success: true,
@@ -215,7 +215,6 @@ exports.listEnrollments = asyncHandler(async (req, res) => {
         user: e.user,
         course: { _id: e.course._id, title: e.course.title },
         amountPaid: e.amountPaid,
-        progress: e.course.lessonCount ? Math.min(100, Math.round((e.completedLessons.length / e.course.lessonCount) * 100)) : 0,
         enrolledAt: e.createdAt,
       })),
   });

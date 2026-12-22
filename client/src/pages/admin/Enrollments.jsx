@@ -3,7 +3,6 @@ import { ClipboardList } from 'lucide-react';
 import { api } from '../../api/client';
 import useAsync from '../../hooks/useAsync';
 import { PageHeader } from '../../components/DashboardShell';
-import { ProgressBar } from '../../components/ui';
 import { Spinner, ErrorState, EmptyState } from '../../components/States';
 import { dateFmt, inr } from '../../utils/format';
 
@@ -32,7 +31,7 @@ export default function Enrollments() {
         <div className="card overflow-x-auto">
           <table className="w-full min-w-[760px] text-left text-sm">
             <thead className="border-b border-navy-100 bg-navy-50/60 text-xs font-extrabold uppercase tracking-wider text-navy-400">
-              <tr><th className="px-5 py-3">Student</th><th className="px-3 py-3">Course</th><th className="px-3 py-3">Paid</th><th className="px-3 py-3">Progress</th><th className="px-5 py-3">Enrolled</th></tr>
+              <tr><th className="px-5 py-3">Student</th><th className="px-3 py-3">Course</th><th className="px-3 py-3">Paid</th><th className="px-5 py-3">Enrolled</th></tr>
             </thead>
             <tbody className="divide-y divide-navy-100">
               {items.map((e) => (
@@ -40,7 +39,6 @@ export default function Enrollments() {
                   <td className="px-5 py-3"><p className="font-bold">{e.user.name}</p><p className="text-xs text-navy-400">{e.user.email}</p></td>
                   <td className="max-w-[240px] truncate px-3 py-3 text-navy-700">{e.course.title}</td>
                   <td className="px-3 py-3 font-bold">{e.amountPaid ? inr(e.amountPaid) : 'Free'}</td>
-                  <td className="px-3 py-3"><div className="flex w-36 items-center gap-2"><ProgressBar value={e.progress} /><span className="text-xs font-bold text-navy-500">{e.progress}%</span></div></td>
                   <td className="px-5 py-3 text-navy-600">{dateFmt(e.enrolledAt)}</td>
                 </tr>
               ))}

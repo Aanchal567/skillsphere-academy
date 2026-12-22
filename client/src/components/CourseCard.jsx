@@ -1,12 +1,14 @@
 import { Link } from 'react-router-dom';
-import { Clock, BarChart2, User, ArrowRight, Loader2, PlayCircle } from 'lucide-react';
+import { Clock, BarChart2, User, ArrowRight, Loader2, Video, Calendar } from 'lucide-react';
 import CourseThumb from './CourseThumb';
 import Rating from './Rating';
-import { inr, discountPct } from '../utils/format';
+import { inr, discountPct, formatNextClassIst, getNextClass } from '../utils/format';
 
 export default function CourseCard({ course, onEnroll, enrolling = false, enrolled = false }) {
   const off = discountPct(course.price, course.originalPrice);
   const path = `/courses/${course.slug || course._id}`;
+  const classCount = (course.liveClasses || []).length;
+  const nextClass = getNextClass(course.liveClasses);
 
   return (
     <article className="group card flex flex-col overflow-hidden transition-all duration-300 hover:-translate-y-1.5 hover:shadow-lift">
@@ -40,7 +42,9 @@ export default function CourseCard({ course, onEnroll, enrolling = false, enroll
 
         <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs font-semibold text-navy-500">
           <span className="inline-flex items-center gap-1.5"><User className="h-3.5 w-3.5 text-brand-500" />{course.instructor?.name}</span>
-          <span className="inline-flex items-center gap-1.5"><Clock className="h-3.5 w-3.5 text-brand-500" />{course.duration}</span>
+          {course.duration && <span className="inline-flex items-center gap-1.5"><Clock className="h-3.5 w-3.5 text-brand-500" />{course.duration}</span>}
+          {classCount > 0 && <span className="inline-flex items-center gap-1.5"><Video className="h-3.5 w-3.5 text-brand-500" />{classCount} live {classCount === 1 ? 'class' : 'classes'}</span>}
+          {nextClass && <span className="inline-flex items-center gap-1.5"><Calendar className="h-3.5 w-3.5 text-brand-500" />{formatNextClassIst(nextClass.startsAt)}</span>}
         </div>
 
         <div className="mt-5 flex items-end justify-between border-t border-navy-100 pt-4">
@@ -58,7 +62,7 @@ export default function CourseCard({ course, onEnroll, enrolling = false, enroll
           </Link>
           {enrolled ? (
             <Link to={`/dashboard/learn/${course._id}`} className="btn-dark !px-3">
-              <PlayCircle className="h-4 w-4" /> Continue
+              <Video className="h-4 w-4" /> Live classes
             </Link>
           ) : (
             <button onClick={() => onEnroll?.(course)} disabled={enrolling} className="btn-primary !px-3">

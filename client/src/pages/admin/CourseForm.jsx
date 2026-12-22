@@ -12,7 +12,7 @@ const blank = {
   title: '', shortDescription: '', description: '', category: 'Web Development', level: 'Beginner',
   price: 0, originalPrice: 0, thumbnail: '', duration: '', language: 'English',
   instructor: { name: '', title: '', bio: '' },
-  learnOutcomes: [''], requirements: [''], modules: [], liveClasses: [],
+  learnOutcomes: [''], requirements: [''], liveClasses: [],
   rating: 0, ratingCount: 0, isDemoRating: true, isPublished: true,
 };
 
@@ -86,15 +86,6 @@ export default function CourseForm() {
     }
   };
 
-  /* modules / lessons */
-  const setModules = (modules) => setForm({ ...form, modules });
-  const addModule = () => setModules([...form.modules, { title: '', lessons: [] }]);
-  const updateModule = (mi, patch) => setModules(form.modules.map((m, i) => (i === mi ? { ...m, ...patch } : m)));
-  const removeModule = (mi) => setModules(form.modules.filter((_, i) => i !== mi));
-  const addLesson = (mi) => updateModule(mi, { lessons: [...form.modules[mi].lessons, { title: '', duration: 10, videoUrl: '', content: '', isPreview: false }] });
-  const updateLesson = (mi, li, patch) => updateModule(mi, { lessons: form.modules[mi].lessons.map((l, i) => (i === li ? { ...l, ...patch } : l)) });
-  const removeLesson = (mi, li) => updateModule(mi, { lessons: form.modules[mi].lessons.filter((_, i) => i !== li) });
-
   /* live classes */
   const setLiveClasses = (liveClasses) => setForm({ ...form, liveClasses });
   const addLiveClass = () =>
@@ -125,11 +116,6 @@ export default function CourseForm() {
       learnOutcomes: form.learnOutcomes.filter((s) => s.trim()),
       requirements: form.requirements.filter((s) => s.trim()),
       // strip server-generated fields
-      modules: form.modules.map((m) => ({
-        ...(m._id ? { _id: m._id } : {}),
-        title: m.title,
-        lessons: m.lessons.map((l) => ({ ...(l._id ? { _id: l._id } : {}), title: l.title, duration: Number(l.duration) || 0, videoUrl: l.videoUrl, content: l.content, isPreview: !!l.isPreview })),
-      })),
       liveClasses: form.liveClasses.map((lc) => ({
         ...(lc._id ? { _id: lc._id } : {}),
         title: lc.title,
@@ -141,7 +127,7 @@ export default function CourseForm() {
         notes: lc.notes || '',
       })),
     };
-    ['_id', 'slug', 'lessonCount', 'enrolledCount', 'createdAt', 'updatedAt', '__v'].forEach((k) => delete payload[k]);
+    ['_id', 'slug', 'enrolledCount', 'createdAt', 'updatedAt', '__v'].forEach((k) => delete payload[k]);
 
     setSaving(true);
     try {
@@ -224,42 +210,6 @@ export default function CourseForm() {
         <h2 className="text-lg font-bold">Learning outcomes and requirements</h2>
         <ListEditor label="What you will learn" items={form.learnOutcomes} onChange={(v) => setForm({ ...form, learnOutcomes: v })} placeholder="e.g. Build REST APIs with Express" />
         <ListEditor label="Requirements" items={form.requirements} onChange={(v) => setForm({ ...form, requirements: v })} placeholder="e.g. Basic JavaScript knowledge" />
-      </section>
-
-      <section className={section}>
-        <div className="flex items-center justify-between">
-          <h2 className="text-lg font-bold">Curriculum</h2>
-          <button type="button" onClick={addModule} className="btn-outline !py-2"><Plus className="h-4 w-4" /> Add module</button>
-        </div>
-        {form.modules.length === 0 && <p className="rounded-xl border border-dashed border-navy-200 p-6 text-center text-sm text-navy-400">No modules yet. Add a module, then add its lessons.</p>}
-        <div className="space-y-4">
-          {form.modules.map((m, mi) => (
-            <div key={m._id || mi} className="rounded-2xl border border-navy-100 bg-navy-50/40 p-4 sm:p-5">
-              <div className="flex gap-2">
-                <input value={m.title} onChange={(e) => updateModule(mi, { title: e.target.value })} className="input !font-bold" placeholder={`Module ${mi + 1} title`} required />
-                <button type="button" onClick={() => removeModule(mi)} className="grid h-11 w-11 shrink-0 place-items-center rounded-xl border border-navy-100 bg-white text-red-500 hover:bg-red-50" aria-label="Remove module"><Trash2 className="h-4 w-4" /></button>
-              </div>
-              <div className="mt-4 space-y-3">
-                {m.lessons.map((l, li) => (
-                  <div key={l._id || li} className="rounded-xl border border-navy-100 bg-white p-4">
-                    <div className="grid gap-3 sm:grid-cols-[1fr_110px_auto]">
-                      <input value={l.title} onChange={(e) => updateLesson(mi, li, { title: e.target.value })} className="input" placeholder="Lesson title" required />
-                      <input type="number" min="0" value={l.duration} onChange={(e) => updateLesson(mi, li, { duration: e.target.value })} className="input" placeholder="Minutes" aria-label="Duration in minutes" />
-                      <button type="button" onClick={() => removeLesson(mi, li)} className="grid h-11 w-11 place-items-center rounded-xl border border-navy-100 text-red-500 hover:bg-red-50" aria-label="Remove lesson"><Trash2 className="h-4 w-4" /></button>
-                    </div>
-                    <input value={l.videoUrl} onChange={(e) => updateLesson(mi, li, { videoUrl: e.target.value })} className="input mt-3" placeholder="Video URL (YouTube, Vimeo or .mp4), optional" />
-                    <textarea value={l.content} onChange={(e) => updateLesson(mi, li, { content: e.target.value })} rows={2} className="input mt-3 resize-y" placeholder="Lesson notes (optional)" />
-                    <label className="mt-3 inline-flex cursor-pointer items-center gap-2 text-sm font-semibold text-navy-600">
-                      <input type="checkbox" checked={!!l.isPreview} onChange={(e) => updateLesson(mi, li, { isPreview: e.target.checked })} className="h-4 w-4 rounded border-navy-300 text-brand-600 focus:ring-brand-500" />
-                      Free preview (visible before enrolling)
-                    </label>
-                  </div>
-                ))}
-                <button type="button" onClick={() => addLesson(mi)} className="btn-ghost !px-3 !py-2 text-brand-700"><Plus className="h-4 w-4" /> Add lesson</button>
-              </div>
-            </div>
-          ))}
-        </div>
       </section>
 
       <section className={section}>

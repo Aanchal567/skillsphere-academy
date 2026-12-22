@@ -45,7 +45,7 @@ export default function useEnroll() {
       if (res.free) {
         toast.success('You are enrolled! Happy learning.');
         onEnrolled?.();
-        navigate('/dashboard');
+        navigate(`/dashboard/learn/${course._id}`, { state: { justEnrolled: true, courseTitle: course.title } });
         return;
       }
 
@@ -78,7 +78,7 @@ export default function useEnroll() {
 
       toast.success('Payment verified. You are enrolled!');
       onEnrolled?.();
-      navigate('/dashboard');
+      navigate(`/dashboard/learn/${course._id}`, { state: { justEnrolled: true, courseTitle: course.title } });
     } catch (e) {
       if (e.message !== 'Payment cancelled') toast.error(e.message || 'Something went wrong');
       else toast.info('Payment cancelled. You have not been charged.');

@@ -26,11 +26,11 @@ exports.listCourses = asyncHandler(async (req, res) => {
     filter.$or = [{ title: rx }, { shortDescription: rx }, { 'instructor.name': rx }, { category: rx }];
   }
 
-  let query = Course.find(filter).select('-modules -description -liveClasses').sort(SORTS[sort] || SORTS.newest);
+  let query = Course.find(filter).select('-modules -description -liveClasses.joinUrl -liveClasses.recordingUrl').sort(SORTS[sort] || SORTS.newest);
   const n = parseInt(limit, 10);
   if (n > 0) query = query.limit(Math.min(n, 50));
 
-  const courses = await query.lean();
+  const courses = (await query.lean()).map(toPublicCourse);
   res.json({ success: true, count: courses.length, courses });
 });
 
@@ -44,7 +44,7 @@ exports.listCategories = asyncHandler(async (req, res) => {
   res.json({ success: true, categories: categories.map((c) => ({ name: c._id, count: c.count })) });
 });
 
-// GET /api/courses/:idOrSlug   (public; premium lesson content is stripped)
+// GET /api/courses/:idOrSlug   (public; join/recording URLs are stripped)
 exports.getCourse = asyncHandler(async (req, res) => {
   const { idOrSlug } = req.params;
   const isObjectId = /^[a-f\d]{24}$/i.test(idOrSlug);

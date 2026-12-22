@@ -93,7 +93,7 @@ export default function AdminCourses() {
                   <td className="px-5 py-3">
                     <div className="flex items-center gap-3">
                       <CourseThumb course={c} className="h-12 w-20 shrink-0 rounded-lg" />
-                      <div className="min-w-0"><p className="max-w-[220px] truncate font-bold text-navy-900">{c.title}</p><p className="text-xs text-navy-400">{c.instructor?.name} · {c.lessonCount} lessons</p></div>
+                      <div className="min-w-0"><p className="max-w-[220px] truncate font-bold text-navy-900">{c.title}</p><p className="text-xs text-navy-400">{c.instructor?.name} · {(c.liveClasses || []).length} live {(c.liveClasses || []).length === 1 ? 'class' : 'classes'}</p></div>
                     </div>
                   </td>
                   <td className="px-3 py-3 text-navy-600">{c.category}</td>

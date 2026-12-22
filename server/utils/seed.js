@@ -4,7 +4,7 @@
  *   npm run seed:destroy    -> wipe users, courses, enrollments, payments (DEV ONLY)
  *
  * Ratings are SAMPLE / DEMO values (isDemoRating: true) and are labelled as such in the UI.
- * Lessons have written notes but no video URLs: add real videos from the Admin dashboard.
+ * Live classes (Google Meet / Zoom) are scheduled from the Admin dashboard.
  */
 const path = require('path');
 require('dotenv').config({ path: path.join(__dirname, '..', '.env') });
@@ -17,17 +17,6 @@ const Enrollment = require('../models/Enrollment');
 const Payment = require('../models/Payment');
 
 const img = (id) => `https://images.unsplash.com/${id}?auto=format&fit=crop&w=1200&q=80`;
-
-// helper: module(title, [[lessonTitle, minutes, isPreview?], ...])
-const mod = (title, lessons) => ({
-  title,
-  lessons: lessons.map(([t, duration, isPreview]) => ({
-    title: t,
-    duration,
-    isPreview: !!isPreview,
-    content: `In this lesson you will work through "${t}" step by step with a hands-on example. Practise along, then mark the lesson complete. (Replace this note and add a video URL from the Admin dashboard.)`,
-  })),
-});
 
 const courses = [
   {
@@ -54,13 +43,6 @@ const courses = [
       'Structure scalable, maintainable projects',
     ],
     requirements: ['Basic HTML, CSS and JavaScript knowledge', 'A laptop with Node.js installed', 'Willingness to build projects'],
-    modules: [
-      mod('Getting Started', [['Course roadmap and tooling', 12, true], ['Modern JavaScript refresher', 35], ['Git and GitHub essentials', 25]]),
-      mod('Backend with Node and Express', [['Building your first Express server', 30], ['Routing and middleware', 40], ['Validation and error handling', 35]]),
-      mod('MongoDB and Mongoose', [['Designing schemas', 35], ['CRUD operations', 40], ['Relations and aggregation', 45]]),
-      mod('React Frontend', [['Components and props', 30], ['State, effects and hooks', 45], ['Routing and data fetching', 40]]),
-      mod('Auth, Payments and Deployment', [['JWT authentication flow', 45], ['Integrating Razorpay', 40], ['Deploying to production', 35]]),
-    ],
   },
   {
     title: 'Digital Marketing',
@@ -84,12 +66,6 @@ const courses = [
       'Track results with Google Analytics',
     ],
     requirements: ['No prior experience needed', 'A laptop with internet access'],
-    modules: [
-      mod('Marketing Foundations', [['How the digital funnel works', 15, true], ['Defining your audience', 25], ['Setting goals and KPIs', 20]]),
-      mod('SEO', [['Keyword research', 35], ['On-page optimisation', 30], ['Link building basics', 25]]),
-      mod('Social and Paid Media', [['Content strategy for social', 30], ['Meta Ads fundamentals', 40], ['Google Ads search campaigns', 40]]),
-      mod('Email and Analytics', [['Email funnels that convert', 30], ['Reading Google Analytics', 35]]),
-    ],
   },
   {
     title: 'Frontend Development',
@@ -113,11 +89,6 @@ const courses = [
       'Style quickly with Tailwind CSS',
     ],
     requirements: ['A computer with a code editor (VS Code recommended)', 'No prior coding experience required'],
-    modules: [
-      mod('HTML and CSS', [['Semantic HTML', 20, true], ['CSS fundamentals', 30], ['Flexbox and Grid', 40]]),
-      mod('JavaScript', [['Variables, functions and arrays', 35], ['Working with the DOM', 35], ['Fetching data from APIs', 30]]),
-      mod('React and Tailwind', [['Your first React component', 30], ['State and props', 35], ['Styling with Tailwind CSS', 30], ['Project: responsive portfolio', 60]]),
-    ],
   },
   {
     title: 'Backend Development',
@@ -141,12 +112,6 @@ const courses = [
       'Deploy and monitor a backend service',
     ],
     requirements: ['Working knowledge of JavaScript', 'Basic command line skills'],
-    modules: [
-      mod('API Design', [['REST principles', 25, true], ['Project structure with MVC', 30], ['Validation and errors', 30]]),
-      mod('Databases', [['Modelling data in MongoDB', 40], ['SQL basics for backend developers', 40], ['Indexes and performance', 30]]),
-      mod('Security and Quality', [['Password hashing and JWT', 35], ['Role-based access control', 30], ['Testing APIs', 35]]),
-      mod('Going to Production', [['Environment configuration', 20], ['Logging and monitoring', 25], ['Deployment checklist', 30]]),
-    ],
   },
   {
     title: 'UI/UX Design',
@@ -170,12 +135,6 @@ const courses = [
       'Present a professional portfolio case study',
     ],
     requirements: ['No design background needed', 'A free Figma account'],
-    modules: [
-      mod('Design Thinking', [['What great UX looks like', 15, true], ['User research methods', 35], ['Personas and journeys', 30]]),
-      mod('Wireframes and Flows', [['Information architecture', 30], ['Low-fidelity wireframes', 35]]),
-      mod('Visual Design', [['Typography and colour', 35], ['Building a design system', 45], ['Accessibility basics', 25]]),
-      mod('Prototyping and Portfolio', [['Interactive prototypes in Figma', 40], ['Usability testing', 30], ['Writing your case study', 35]]),
-    ],
   },
   {
     title: 'Python Programming',
@@ -199,12 +158,6 @@ const courses = [
       'Automate tasks with scripts',
     ],
     requirements: ['No programming experience needed', 'Python 3 installed (we show you how)'],
-    modules: [
-      mod('Python Basics', [['Installing Python and your first script', 15, true], ['Variables and data types', 25], ['Conditions and loops', 30]]),
-      mod('Data Structures and Functions', [['Lists, tuples and dictionaries', 35], ['Functions and modules', 30], ['Comprehensions', 20]]),
-      mod('OOP and Files', [['Classes and objects', 35], ['Working with files and JSON', 25], ['Error handling', 20]]),
-      mod('Projects', [['Automation script', 40], ['Calling a public API', 35]]),
-    ],
   },
 ];
 

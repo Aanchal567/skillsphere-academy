@@ -23,15 +23,6 @@ export const initials = (name = '') =>
     .map((p) => p[0].toUpperCase())
     .join('');
 
-// Converts a YouTube / Vimeo link into an embeddable URL; returns null for direct video files.
-export const toEmbedUrl = (url = '') => {
-  const yt = url.match(/(?:youtube\.com\/watch\?v=|youtu\.be\/|youtube\.com\/embed\/)([\w-]{11})/);
-  if (yt) return `https://www.youtube.com/embed/${yt[1]}`;
-  const vm = url.match(/vimeo\.com\/(\d+)/);
-  if (vm) return `https://player.vimeo.com/video/${vm[1]}`;
-  return null;
-};
-
 const IST_OFFSET_MS = 330 * 60 * 1000; // UTC+05:30
 
 // Converts a UTC Date/ISO string into "YYYY-MM-DDTHH:mm" in IST for <input type="datetime-local">.
@@ -63,4 +54,36 @@ export const formatIstDateTime = (d) => {
     minute: '2-digit',
     hour12: true,
   })} IST`;
+};
+
+// Formats a Date/ISO string as "Monday, 5 Jan, 7:00 PM IST".
+export const formatNextClassIst = (d) => {
+  if (!d) return '';
+  const date = new Date(d);
+  if (Number.isNaN(date.getTime())) return '';
+  const weekday = date.toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', weekday: 'long' });
+  const dayMonth = date.toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', day: 'numeric', month: 'short' });
+  const time = date.toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', hour: 'numeric', minute: '2-digit', hour12: true }).toUpperCase();
+  return `${weekday}, ${dayMonth}, ${time} IST`;
+};
+
+// Returns a human-readable live countdown to startsAt.
+export const formatCountdown = (startsAt, nowMs = Date.now()) => {
+  const diff = new Date(startsAt).getTime() - nowMs;
+  if (diff <= 0) return 'Class is live now';
+  const totalMins = Math.ceil(diff / 60000);
+  const days = Math.floor(totalMins / (60 * 24));
+  const hours = Math.floor((totalMins % (60 * 24)) / 60);
+  const mins = totalMins % 60;
+  if (days > 0) return `starts in ${days} day${days === 1 ? '' : 's'}${hours ? ` ${hours} hour${hours === 1 ? '' : 's'}` : ''}`;
+  if (hours > 0) return `starts in ${hours} hour${hours === 1 ? '' : 's'}${mins ? ` ${mins} min` : ''}`;
+  return `starts in ${mins} minute${mins === 1 ? '' : 's'}`;
+};
+
+// Returns the next upcoming or currently in-progress class from liveClasses.
+export const getNextClass = (liveClasses = [], nowMs = Date.now()) => {
+  const upcoming = (liveClasses || [])
+    .filter((lc) => new Date(lc.startsAt).getTime() + (lc.durationMinutes || 60) * 60000 >= nowMs)
+    .sort((a, b) => new Date(a.startsAt) - new Date(b.startsAt));
+  return upcoming[0] || null;
 };

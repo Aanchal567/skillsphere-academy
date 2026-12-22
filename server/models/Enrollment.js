@@ -6,9 +6,6 @@ const enrollmentSchema = new mongoose.Schema(
     course: { type: mongoose.Schema.Types.ObjectId, ref: 'Course', required: true, index: true },
     payment: { type: mongoose.Schema.Types.ObjectId, ref: 'Payment' },
     amountPaid: { type: Number, default: 0 }, // INR (rupees)
-    completedLessons: [{ type: mongoose.Schema.Types.ObjectId }],
-    lastLesson: { type: mongoose.Schema.Types.ObjectId },
-    completedAt: { type: Date },
   },
   { timestamps: true }
 );
