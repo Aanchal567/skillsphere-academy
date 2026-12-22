@@ -108,6 +108,10 @@ export const api = {
     createCourse: (b) => request('/admin/courses', { method: 'POST', body: b }),
     updateCourse: (id, b) => request(`/admin/courses/${id}`, { method: 'PUT', body: b }),
     deleteCourse: (id) => request(`/admin/courses/${id}`, { method: 'DELETE' }),
+    liveClasses: (courseId) => request(`/admin/courses/${courseId}/classes`),
+    addLiveClasses: (courseId, b) => request(`/admin/courses/${courseId}/classes`, { method: 'POST', body: b }),
+    updateLiveClass: (courseId, classId, b) => request(`/admin/courses/${courseId}/classes/${classId}`, { method: 'PUT', body: b }),
+    deleteLiveClass: (courseId, classId) => request(`/admin/courses/${courseId}/classes/${classId}`, { method: 'DELETE' }),
     upload: (file) => {
       const fd = new FormData();
       fd.append('image', file);

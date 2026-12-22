@@ -8,6 +8,7 @@ const admin = require('../controllers/adminController');
 router.use(protect, authorize('admin'));
 
 const idParam = [param('id').isMongoId().withMessage('Invalid id')];
+const classIdParam = [param('id').isMongoId().withMessage('Invalid course id'), param('classId').isMongoId().withMessage('Invalid class id')];
 
 const isHttpUrl = (v) => {
   if (typeof v !== 'string') return false;
@@ -17,6 +18,33 @@ const isHttpUrl = (v) => {
   } catch {
     return false;
   }
+};
+
+const validateSingleLiveClass = (item, idxPrefix = '') => {
+  if (!item || typeof item !== 'object') return `${idxPrefix}Invalid live class payload`;
+  if (!String(item.title || '').trim()) return `${idxPrefix}Class title is required`;
+  const d = new Date(item.startsAt);
+  if (!item.startsAt || Number.isNaN(d.getTime())) return `${idxPrefix}Valid start date and time is required`;
+  const dur = Number(item.durationMinutes);
+  if (!Number.isFinite(dur) || dur <= 0 || dur > 600) return `${idxPrefix}Duration must be a positive number (1-600 minutes)`;
+  if (item.platform && !['Google Meet', 'Zoom', 'Other'].includes(item.platform)) {
+    return `${idxPrefix}Platform must be Google Meet, Zoom, or Other`;
+  }
+  if (!isHttpUrl(item.joinUrl)) return `${idxPrefix}Join URL must be a valid http(s) URL`;
+  if (item.recordingUrl && String(item.recordingUrl).trim() && !isHttpUrl(item.recordingUrl)) {
+    return `${idxPrefix}Recording URL must be a valid http(s) URL`;
+  }
+  return null;
+};
+
+const validateLiveClassBody = (req, res, next) => {
+  const items = Array.isArray(req.body.classes) ? req.body.classes : [req.body];
+  if (items.length === 0) return res.status(400).json({ success: false, message: 'At least one live class is required' });
+  for (let i = 0; i < items.length; i += 1) {
+    const err = validateSingleLiveClass(items[i], items.length > 1 ? `Class ${i + 1}: ` : '');
+    if (err) return res.status(400).json({ success: false, message: err });
+  }
+  return next();
 };
 
 const courseRules = (isCreate) => {
@@ -36,6 +64,7 @@ const courseRules = (isCreate) => {
     body('liveClasses.*.title').trim().notEmpty().withMessage('Every live class needs a title'),
     body('liveClasses.*.startsAt').isISO8601().withMessage('Every live class needs a valid start date and time'),
     body('liveClasses.*.durationMinutes').optional().isInt({ min: 1, max: 600 }).withMessage('Duration must be 1-600 minutes'),
+    body('liveClasses.*.platform').optional().isIn(['Google Meet', 'Zoom', 'Other']).withMessage('Invalid meeting platform'),
     body('liveClasses.*.joinUrl').trim().custom((v) => isHttpUrl(v)).withMessage('Join URL must be a valid http(s) URL'),
     body('liveClasses.*.recordingUrl').optional({ values: 'falsy' }).trim().custom((v) => isHttpUrl(v)).withMessage('Recording URL must be a valid http(s) URL'),
     body('rating').optional().isFloat({ min: 0, max: 5 }).withMessage('Rating must be between 0 and 5'),
@@ -55,6 +84,12 @@ router.get('/courses/:id', idParam, validate, admin.getCourse);
 router.put('/courses/:id', idParam, courseRules(false), validate, admin.updateCourse);
 router.delete('/courses/:id', idParam, validate, admin.deleteCourse);
 router.post('/upload', upload.single('image'), admin.uploadImage);
+
+// live classes per course
+router.get('/courses/:id/classes', idParam, validate, admin.listLiveClasses);
+router.post('/courses/:id/classes', idParam, validate, validateLiveClassBody, admin.createLiveClasses);
+router.put('/courses/:id/classes/:classId', classIdParam, validate, validateLiveClassBody, admin.updateLiveClass);
+router.delete('/courses/:id/classes/:classId', classIdParam, validate, admin.deleteLiveClass);
 
 // students
 router.get('/students', admin.listStudents);

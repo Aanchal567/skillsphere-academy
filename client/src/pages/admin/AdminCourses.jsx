@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Pencil, Trash2, Eye, EyeOff, Plus, BookOpen, Check } from 'lucide-react';
+import { Pencil, Trash2, Eye, EyeOff, Plus, BookOpen, Check, Video } from 'lucide-react';
 import { api } from '../../api/client';
 import useAsync from '../../hooks/useAsync';
 import { useToast } from '../../context/ToastContext';
@@ -102,6 +102,7 @@ export default function AdminCourses() {
                   <td className="px-3 py-3"><span className={`chip ${c.isPublished ? '!bg-emerald-50 !text-emerald-700' : '!bg-amber-50 !text-amber-700'}`}>{c.isPublished ? 'Published' : 'Draft'}</span></td>
                   <td className="px-5 py-3">
                     <div className="flex justify-end gap-1.5">
+                      <Link to={`/admin/courses/${c._id}#live-classes`} className="btn-outline !px-2.5 !py-1.5 text-xs" title="Manage live classes"><Video className="h-3.5 w-3.5" /> Live classes</Link>
                       <button onClick={() => togglePublish(c)} className="grid h-9 w-9 place-items-center rounded-lg border border-navy-100 text-navy-600 hover:bg-navy-50" aria-label={c.isPublished ? 'Unpublish' : 'Publish'} title={c.isPublished ? 'Unpublish' : 'Publish'}>{c.isPublished ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}</button>
                       <Link to={`/admin/courses/${c._id}`} className="grid h-9 w-9 place-items-center rounded-lg border border-navy-100 text-brand-700 hover:bg-brand-50" aria-label="Edit" title="Edit"><Pencil className="h-4 w-4" /></Link>
                       <button onClick={() => setToDelete(c)} className="grid h-9 w-9 place-items-center rounded-lg border border-navy-100 text-red-600 hover:bg-red-50" aria-label="Delete" title="Delete"><Trash2 className="h-4 w-4" /></button>

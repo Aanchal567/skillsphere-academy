@@ -5,6 +5,7 @@ const liveClassSchema = new mongoose.Schema({
   description: { type: String, trim: true, default: '', maxlength: 1000 },
   startsAt: { type: Date, required: true },
   durationMinutes: { type: Number, min: 1, max: 600, default: 60 },
+  platform: { type: String, enum: ['Google Meet', 'Zoom', 'Other'], default: 'Google Meet' },
   joinUrl: { type: String, required: true, trim: true },
   recordingUrl: { type: String, trim: true, default: '' },
   notes: { type: String, trim: true, default: '' },

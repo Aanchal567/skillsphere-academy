@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
-import { Link, useNavigate, useParams } from 'react-router-dom';
+import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { ArrowDown, ArrowLeft, ArrowUp, ImagePlus, Loader2, Plus, Save, Trash2, UploadCloud } from 'lucide-react';
 import { api, assetUrl } from '../../api/client';
 import { useToast } from '../../context/ToastContext';
 import { PageHeader } from '../../components/DashboardShell';
 import { PageLoader, ErrorState, FormError } from '../../components/States';
 import { Field } from '../../components/ui';
+import LiveClassesManager from '../../components/admin/LiveClassesManager';
 import { fromIstInputValue, toIstInputValue } from '../../utils/format';
 
 const blank = {
@@ -39,6 +40,7 @@ export default function CourseForm() {
   const { id } = useParams();
   const isEdit = !!id;
   const navigate = useNavigate();
+  const location = useLocation();
   const toast = useToast();
   const fileRef = useRef(null);
 
@@ -58,15 +60,18 @@ export default function CourseForm() {
           ...blank, ...c,
           learnOutcomes: c.learnOutcomes.length ? c.learnOutcomes : [''],
           requirements: c.requirements.length ? c.requirements : [''],
-          liveClasses: (c.liveClasses || []).map((lc) => ({
-            ...lc,
-            startsAt: toIstInputValue(lc.startsAt),
-          })),
+          liveClasses: c.liveClasses || [],
         });
       })
       .catch(setLoadError)
       .finally(() => setLoading(false));
   }, [id, isEdit]);
+
+  useEffect(() => {
+    if (!loading && location.hash === '#live-classes') {
+      document.getElementById('live-classes')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+  }, [loading, location.hash]);
 
   const set = (k) => (e) => setForm({ ...form, [k]: e.target.value });
   const setInstructor = (k) => (e) => setForm({ ...form, instructor: { ...form.instructor, [k]: e.target.value } });
@@ -91,7 +96,7 @@ export default function CourseForm() {
   const addLiveClass = () =>
     setLiveClasses([
       ...form.liveClasses,
-      { title: '', description: '', startsAt: '', durationMinutes: 60, joinUrl: '', recordingUrl: '', notes: '' },
+      { title: '', description: '', startsAt: '', durationMinutes: 60, platform: 'Google Meet', joinUrl: '', recordingUrl: '', notes: '' },
     ]);
   const updateLiveClass = (i, patch) =>
     setLiveClasses(form.liveClasses.map((lc, idx) => (idx === i ? { ...lc, ...patch } : lc)));
@@ -116,17 +121,22 @@ export default function CourseForm() {
       learnOutcomes: form.learnOutcomes.filter((s) => s.trim()),
       requirements: form.requirements.filter((s) => s.trim()),
       // strip server-generated fields
-      liveClasses: form.liveClasses.map((lc) => ({
-        ...(lc._id ? { _id: lc._id } : {}),
-        title: lc.title,
-        description: lc.description || '',
-        startsAt: fromIstInputValue(lc.startsAt),
-        durationMinutes: Number(lc.durationMinutes) || 60,
-        joinUrl: lc.joinUrl,
-        recordingUrl: lc.recordingUrl || '',
-        notes: lc.notes || '',
-      })),
+      ...(!isEdit
+        ? {
+            liveClasses: form.liveClasses.map((lc) => ({
+              title: lc.title,
+              description: lc.description || '',
+              startsAt: fromIstInputValue(lc.startsAt),
+              durationMinutes: Number(lc.durationMinutes) || 60,
+              platform: lc.platform || 'Google Meet',
+              joinUrl: lc.joinUrl,
+              recordingUrl: lc.recordingUrl || '',
+              notes: lc.notes || '',
+            })),
+          }
+        : {}),
     };
+    if (isEdit) delete payload.liveClasses;
     ['_id', 'slug', 'enrolledCount', 'createdAt', 'updatedAt', '__v'].forEach((k) => delete payload[k]);
 
     setSaving(true);
@@ -149,10 +159,14 @@ export default function CourseForm() {
   const section = 'card space-y-5 p-6 sm:p-8';
 
   return (
-    <form onSubmit={submit} className="mx-auto max-w-4xl space-y-6">
+    <div className="mx-auto max-w-4xl space-y-6">
       <Link to="/admin/courses" className="inline-flex items-center gap-1.5 text-sm font-bold text-brand-700 hover:underline"><ArrowLeft className="h-4 w-4" /> All courses</Link>
-      <PageHeader title={isEdit ? 'Edit course' : 'Add new course'} text="Fill in the details students will see on the course page." />
-      <FormError message={error} />
+      <PageHeader title={isEdit ? 'Edit course' : 'Add new course'} text="Manage live classes and course details." />
+
+      {isEdit && <LiveClassesManager courseId={id} initialClasses={form.liveClasses} />}
+
+      <form onSubmit={submit} className="space-y-6">
+        <FormError message={error} />
 
       <section className={section}>
         <h2 className="text-lg font-bold">Basics</h2>
@@ -212,56 +226,65 @@ export default function CourseForm() {
         <ListEditor label="Requirements" items={form.requirements} onChange={(v) => setForm({ ...form, requirements: v })} placeholder="e.g. Basic JavaScript knowledge" />
       </section>
 
-      <section className={section}>
-        <div className="flex items-center justify-between">
-          <div>
-            <h2 className="text-lg font-bold">Live classes (IST)</h2>
-            <p className="text-xs text-navy-400">Schedule Google Meet / Zoom sessions. Join and recording links are only shown to enrolled students.</p>
-          </div>
-          <button type="button" onClick={addLiveClass} className="btn-outline !py-2"><Plus className="h-4 w-4" /> Add live class</button>
-        </div>
-        {form.liveClasses.length === 0 && (
-          <p className="rounded-xl border border-dashed border-navy-200 p-6 text-center text-sm text-navy-400">
-            No live classes scheduled yet. Click "Add live class" to schedule a session.
-          </p>
-        )}
-        <div className="space-y-4">
-          {form.liveClasses.map((lc, i) => (
-            <div key={lc._id || i} className="rounded-2xl border border-navy-100 bg-navy-50/40 p-4 sm:p-5">
-              <div className="flex flex-wrap items-center gap-2">
-                <input
-                  value={lc.title}
-                  onChange={(e) => updateLiveClass(i, { title: e.target.value })}
-                  className="input flex-1 !font-bold"
-                  placeholder={`Live class ${i + 1} title`}
-                  required
-                />
-                <button type="button" onClick={() => moveLiveClass(i, -1)} disabled={i === 0} className="grid h-11 w-11 shrink-0 place-items-center rounded-xl border border-navy-100 bg-white text-navy-600 hover:bg-navy-50 disabled:opacity-40" aria-label="Move up"><ArrowUp className="h-4 w-4" /></button>
-                <button type="button" onClick={() => moveLiveClass(i, 1)} disabled={i === form.liveClasses.length - 1} className="grid h-11 w-11 shrink-0 place-items-center rounded-xl border border-navy-100 bg-white text-navy-600 hover:bg-navy-50 disabled:opacity-40" aria-label="Move down"><ArrowDown className="h-4 w-4" /></button>
-                <button type="button" onClick={() => removeLiveClass(i)} className="grid h-11 w-11 shrink-0 place-items-center rounded-xl border border-navy-100 bg-white text-red-500 hover:bg-red-50" aria-label="Remove live class"><Trash2 className="h-4 w-4" /></button>
-              </div>
-              <div className="mt-3 grid gap-3 sm:grid-cols-2">
-                <Field label="Date & time (IST)">
-                  <input type="datetime-local" required value={lc.startsAt} onChange={(e) => updateLiveClass(i, { startsAt: e.target.value })} className="input" />
-                </Field>
-                <Field label="Duration (minutes)">
-                  <input type="number" min="1" max="600" required value={lc.durationMinutes} onChange={(e) => updateLiveClass(i, { durationMinutes: e.target.value })} className="input" />
-                </Field>
-              </div>
-              <div className="mt-3 grid gap-3 sm:grid-cols-2">
-                <Field label="Join URL (Google Meet / Zoom)">
-                  <input type="url" required value={lc.joinUrl} onChange={(e) => updateLiveClass(i, { joinUrl: e.target.value })} className="input" placeholder="https://meet.google.com/..." />
-                </Field>
-                <Field label="Recording URL (optional)">
-                  <input type="url" value={lc.recordingUrl || ''} onChange={(e) => updateLiveClass(i, { recordingUrl: e.target.value })} className="input" placeholder="https://... (add after class)" />
-                </Field>
-              </div>
-              <textarea value={lc.description || ''} onChange={(e) => updateLiveClass(i, { description: e.target.value })} rows={2} className="input mt-3 resize-y" placeholder="Class description (optional)" />
-              <textarea value={lc.notes || ''} onChange={(e) => updateLiveClass(i, { notes: e.target.value })} rows={2} className="input mt-3 resize-y" placeholder="Notes / prep instructions (optional)" />
+      {!isEdit && (
+        <section className={section}>
+          <div className="flex items-center justify-between">
+            <div>
+              <h2 className="text-lg font-bold">Live classes (IST)</h2>
+              <p className="text-xs text-navy-400">Schedule Google Meet / Zoom sessions, or add them after creating the course.</p>
             </div>
-          ))}
-        </div>
-      </section>
+            <button type="button" onClick={addLiveClass} className="btn-outline !py-2"><Plus className="h-4 w-4" /> Add live class</button>
+          </div>
+          {form.liveClasses.length === 0 && (
+            <p className="rounded-xl border border-dashed border-navy-200 p-6 text-center text-sm text-navy-400">
+              No live classes scheduled yet. Click "Add live class" to schedule a session.
+            </p>
+          )}
+          <div className="space-y-4">
+            {form.liveClasses.map((lc, i) => (
+              <div key={lc._id || i} className="rounded-2xl border border-navy-100 bg-navy-50/40 p-4 sm:p-5">
+                <div className="flex flex-wrap items-center gap-2">
+                  <input
+                    value={lc.title}
+                    onChange={(e) => updateLiveClass(i, { title: e.target.value })}
+                    className="input flex-1 !font-bold"
+                    placeholder={`Live class ${i + 1} title`}
+                    required
+                  />
+                  <button type="button" onClick={() => moveLiveClass(i, -1)} disabled={i === 0} className="grid h-11 w-11 shrink-0 place-items-center rounded-xl border border-navy-100 bg-white text-navy-600 hover:bg-navy-50 disabled:opacity-40" aria-label="Move up"><ArrowUp className="h-4 w-4" /></button>
+                  <button type="button" onClick={() => moveLiveClass(i, 1)} disabled={i === form.liveClasses.length - 1} className="grid h-11 w-11 shrink-0 place-items-center rounded-xl border border-navy-100 bg-white text-navy-600 hover:bg-navy-50 disabled:opacity-40" aria-label="Move down"><ArrowDown className="h-4 w-4" /></button>
+                  <button type="button" onClick={() => removeLiveClass(i)} className="grid h-11 w-11 shrink-0 place-items-center rounded-xl border border-navy-100 bg-white text-red-500 hover:bg-red-50" aria-label="Remove live class"><Trash2 className="h-4 w-4" /></button>
+                </div>
+                <div className="mt-3 grid gap-3 sm:grid-cols-3">
+                  <Field label="Date & time (IST)">
+                    <input type="datetime-local" required value={lc.startsAt} onChange={(e) => updateLiveClass(i, { startsAt: e.target.value })} className="input" />
+                  </Field>
+                  <Field label="Duration (minutes)">
+                    <input type="number" min="1" max="600" required value={lc.durationMinutes} onChange={(e) => updateLiveClass(i, { durationMinutes: e.target.value })} className="input" />
+                  </Field>
+                  <Field label="Platform">
+                    <select value={lc.platform || 'Google Meet'} onChange={(e) => updateLiveClass(i, { platform: e.target.value })} className="input">
+                      <option>Google Meet</option>
+                      <option>Zoom</option>
+                      <option>Other</option>
+                    </select>
+                  </Field>
+                </div>
+                <div className="mt-3 grid gap-3 sm:grid-cols-2">
+                  <Field label="Join URL (Google Meet / Zoom)">
+                    <input type="url" required value={lc.joinUrl} onChange={(e) => updateLiveClass(i, { joinUrl: e.target.value })} className="input" placeholder="https://meet.google.com/..." />
+                  </Field>
+                  <Field label="Recording URL (optional)">
+                    <input type="url" value={lc.recordingUrl || ''} onChange={(e) => updateLiveClass(i, { recordingUrl: e.target.value })} className="input" placeholder="https://... (add after class)" />
+                  </Field>
+                </div>
+                <textarea value={lc.description || ''} onChange={(e) => updateLiveClass(i, { description: e.target.value })} rows={2} className="input mt-3 resize-y" placeholder="Class description (optional)" />
+                <textarea value={lc.notes || ''} onChange={(e) => updateLiveClass(i, { notes: e.target.value })} rows={2} className="input mt-3 resize-y" placeholder="Notes / prep instructions (optional)" />
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
 
       <section className={section}>
         <h2 className="text-lg font-bold">Ratings and visibility</h2>
@@ -279,10 +302,11 @@ export default function CourseForm() {
         </label>
       </section>
 
-      <div className="sticky bottom-0 -mx-4 flex justify-end gap-3 border-t border-navy-100 bg-white/90 px-4 py-4 backdrop-blur sm:-mx-6 sm:px-6">
-        <Link to="/admin/courses" className="btn-outline">Cancel</Link>
-        <button disabled={saving} className="btn-primary !px-7">{saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <><Save className="h-4 w-4" /> {isEdit ? 'Save changes' : 'Create course'}</>}</button>
-      </div>
-    </form>
+        <div className="sticky bottom-0 -mx-4 flex justify-end gap-3 border-t border-navy-100 bg-white/90 px-4 py-4 backdrop-blur sm:-mx-6 sm:px-6">
+          <Link to="/admin/courses" className="btn-outline">Cancel</Link>
+          <button disabled={saving} className="btn-primary !px-7">{saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <><Save className="h-4 w-4" /> {isEdit ? 'Save changes' : 'Create course'}</>}</button>
+        </div>
+      </form>
+    </div>
   );
 }

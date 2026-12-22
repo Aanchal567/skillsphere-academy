@@ -31,6 +31,7 @@ const pickCourseFields = (body) => {
       description: String(lc.description || '').trim(),
       startsAt: lc.startsAt,
       durationMinutes: Number(lc.durationMinutes) || 60,
+      platform: ['Google Meet', 'Zoom', 'Other'].includes(lc.platform) ? lc.platform : 'Google Meet',
       joinUrl: String(lc.joinUrl || '').trim(),
       recordingUrl: String(lc.recordingUrl || '').trim(),
       notes: String(lc.notes || '').trim(),
@@ -150,6 +151,91 @@ exports.deleteCourse = asyncHandler(async (req, res) => {
 exports.uploadImage = asyncHandler(async (req, res) => {
   if (!req.file) throw new ApiError(400, 'Please choose an image to upload');
   res.status(201).json({ success: true, url: `/uploads/${req.file.filename}` });
+});
+
+/* ---------------------------- Live Classes ----------------------------- */
+
+const normalizeClass = (lc) => ({
+  title: String(lc.title || '').trim(),
+  description: String(lc.description || '').trim(),
+  startsAt: new Date(lc.startsAt),
+  durationMinutes: Number(lc.durationMinutes),
+  platform: ['Google Meet', 'Zoom', 'Other'].includes(lc.platform) ? lc.platform : 'Google Meet',
+  joinUrl: String(lc.joinUrl || '').trim(),
+  recordingUrl: String(lc.recordingUrl || '').trim(),
+  notes: String(lc.notes || '').trim(),
+});
+
+const sortLiveClasses = (liveClasses = []) => {
+  const now = Date.now();
+  const upcoming = liveClasses
+    .filter((lc) => new Date(lc.startsAt).getTime() + (lc.durationMinutes || 60) * 60000 >= now)
+    .sort((a, b) => new Date(a.startsAt) - new Date(b.startsAt));
+  const past = liveClasses
+    .filter((lc) => new Date(lc.startsAt).getTime() + (lc.durationMinutes || 60) * 60000 < now)
+    .sort((a, b) => new Date(b.startsAt) - new Date(a.startsAt));
+  return [...upcoming, ...past];
+};
+
+// GET /api/admin/courses/:id/classes
+exports.listLiveClasses = asyncHandler(async (req, res) => {
+  const course = await Course.findById(req.params.id).select('title liveClasses');
+  if (!course) throw new ApiError(404, 'Course not found');
+  res.json({ success: true, classes: sortLiveClasses(course.liveClasses) });
+});
+
+// POST /api/admin/courses/:id/classes   body: single class or { classes: [...] }
+exports.createLiveClasses = asyncHandler(async (req, res) => {
+  const course = await Course.findById(req.params.id);
+  if (!course) throw new ApiError(404, 'Course not found');
+
+  const items = Array.isArray(req.body.classes) ? req.body.classes : [req.body];
+  if (items.length === 0) throw new ApiError(400, 'At least one live class is required');
+
+  items.forEach((item) => course.liveClasses.push(normalizeClass(item)));
+  await course.save();
+
+  res.status(201).json({
+    success: true,
+    message: items.length > 1 ? `${items.length} live classes added` : 'Live class added',
+    classes: sortLiveClasses(course.liveClasses),
+  });
+});
+
+// PUT /api/admin/courses/:id/classes/:classId
+exports.updateLiveClass = asyncHandler(async (req, res) => {
+  const course = await Course.findById(req.params.id);
+  if (!course) throw new ApiError(404, 'Course not found');
+
+  const lc = course.liveClasses.id(req.params.classId);
+  if (!lc) throw new ApiError(404, 'Live class not found');
+
+  lc.set(normalizeClass(req.body));
+  await course.save();
+
+  res.json({
+    success: true,
+    message: 'Live class updated',
+    classes: sortLiveClasses(course.liveClasses),
+  });
+});
+
+// DELETE /api/admin/courses/:id/classes/:classId
+exports.deleteLiveClass = asyncHandler(async (req, res) => {
+  const course = await Course.findById(req.params.id);
+  if (!course) throw new ApiError(404, 'Course not found');
+
+  const lc = course.liveClasses.id(req.params.classId);
+  if (!lc) throw new ApiError(404, 'Live class not found');
+
+  course.liveClasses.pull(req.params.classId);
+  await course.save();
+
+  res.json({
+    success: true,
+    message: 'Live class deleted',
+    classes: sortLiveClasses(course.liveClasses),
+  });
 });
 
 /* ------------------------------- Students ------------------------------ */

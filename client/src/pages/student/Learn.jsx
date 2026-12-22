@@ -89,6 +89,9 @@ export default function Learn() {
                   <span className="rounded-full bg-brand-100 px-2.5 py-0.5 text-brand-800">
                     {formatCountdown(nextClass.startsAt, nowMs)}
                   </span>
+                  <span className="rounded-full bg-navy-100 px-2.5 py-0.5 text-navy-700">
+                    {nextClass.platform || 'Google Meet'}
+                  </span>
                   <span className="inline-flex items-center gap-1">
                     <Clock className="h-3.5 w-3.5" /> {minutesFmt(nextClass.durationMinutes)}
                   </span>
@@ -128,6 +131,7 @@ export default function Learn() {
                       <p className="flex flex-wrap items-center gap-3 text-xs font-semibold text-navy-500">
                         <span className="inline-flex items-center gap-1"><Calendar className="h-3.5 w-3.5" />{formatIstDateTime(lc.startsAt)}</span>
                         <span className="inline-flex items-center gap-1"><Clock className="h-3.5 w-3.5" />{minutesFmt(lc.durationMinutes)}</span>
+                        <span className="chip !bg-brand-50 !text-brand-700">{lc.platform || 'Google Meet'}</span>
                       </p>
                       {lc.description && <p className="text-sm text-navy-600">{lc.description}</p>}
                       {lc.notes && <p className="whitespace-pre-line text-xs text-navy-500">{lc.notes}</p>}
@@ -169,6 +173,7 @@ export default function Learn() {
                     <p className="flex flex-wrap items-center gap-3 text-xs font-semibold text-navy-400">
                       <span className="inline-flex items-center gap-1"><Calendar className="h-3.5 w-3.5" />{formatIstDateTime(lc.startsAt)}</span>
                       <span className="inline-flex items-center gap-1"><Clock className="h-3.5 w-3.5" />{minutesFmt(lc.durationMinutes)}</span>
+                      <span className="chip !bg-navy-100 !text-navy-600">{lc.platform || 'Google Meet'}</span>
                     </p>
                     {lc.description && <p className="text-sm text-navy-500">{lc.description}</p>}
                     {lc.notes && <p className="whitespace-pre-line text-xs text-navy-400">{lc.notes}</p>}

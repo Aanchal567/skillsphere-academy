@@ -18,8 +18,8 @@ const getNextClass = (liveClasses = [], now = Date.now()) => {
     .filter((lc) => new Date(lc.startsAt).getTime() + (lc.durationMinutes || 60) * 60000 >= now)
     .sort((a, b) => new Date(a.startsAt) - new Date(b.startsAt));
   if (!upcoming.length) return null;
-  const { _id, title, startsAt, durationMinutes } = upcoming[0];
-  return { _id, title, startsAt, durationMinutes };
+  const { _id, title, startsAt, durationMinutes, platform } = upcoming[0];
+  return { _id, title, startsAt, durationMinutes, platform };
 };
 
 module.exports = { toPublicCourse, getNextClass };
